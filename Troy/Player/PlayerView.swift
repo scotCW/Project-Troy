@@ -6,6 +6,7 @@ struct PlayerView: View {
     @State private var player: AVPlayer?
     @State private var error: Error?
     @State private var attempt = 0
+    @State private var ready = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -16,11 +17,17 @@ struct PlayerView: View {
                     ProblemView(error: error) { attempt += 1 }
                     Button("Back") { dismiss() }
                 }
-            } else if let player {
-                PlayerController(player: player, claim: claim)
-                    .ignoresSafeArea()
             } else {
-                ProgressView()
+                if let player {
+                    PlayerController(player: player, claim: claim)
+                        .ignoresSafeArea()
+                }
+                // Covers the player's black buffering screen until the first frames are ready.
+                if !ready {
+                    Loading(claim: claim)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
         }
         .task(id: attempt) { await load() }
@@ -30,6 +37,7 @@ struct PlayerView: View {
     private func load() async {
         error = nil
         player = nil
+        ready = false
         do {
             let url = try await OdyseeAPI().streamingURL(for: claim)
             let item = AVPlayerItem(url: url)
@@ -37,7 +45,9 @@ struct PlayerView: View {
             player.play()
             self.player = player
             // A refused stream (e.g. HTTP 401 from Odysee's CDN) only shows up as the item failing; without this the screen stays black.
-            if await item.settledStatus() == .failed {
+            let status = await item.settledStatus()
+            withAnimation { ready = status == .readyToPlay }
+            if status == .failed {
                 player.pause()
                 self.player = nil
                 // AVFoundation sometimes wraps the URL error; anything that isn't one counts as a refusal.
@@ -45,9 +55,34 @@ struct PlayerView: View {
                 let urlError = (item.error as? URLError) ?? (underlying as? URLError)
                 self.error = urlError.map { $0 as Error } ?? PlaybackRefused()
             }
-        } catch is CancellationError {
+        } catch where Task.isCancelled {
+            // URLSession reports cancellation as URLError.cancelled, not CancellationError.
         } catch {
             self.error = error
+        }
+    }
+}
+
+/// The video's thumbnail and title while the stream starts, instead of a bare spinner on black.
+private struct Loading: View {
+    let claim: Claim
+
+    var body: some View {
+        ZStack {
+            Thumbnail(url: claim.thumbnailURL)
+                .ignoresSafeArea()
+                .overlay(.black.opacity(0.6))
+            VStack(spacing: 30) {
+                Text(claim.title)
+                    .font(.title2.bold())
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                if let channel = claim.signingChannel {
+                    Text(channel.title).foregroundStyle(.secondary)
+                }
+                ProgressView()
+            }
+            .padding(.horizontal, 200)
         }
     }
 }

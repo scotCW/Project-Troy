@@ -24,14 +24,52 @@ struct VideoCard: View {
             Text(claim.title)
                 .font(.callout)
                 .lineLimit(2, reservesSpace: true)
-            if let channel = claim.signingChannel {
-                Text(channel.title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            Text(byline)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
         .frame(width: Self.width)
+    }
+
+    /// "Channel · 3 days ago"
+    private var byline: String {
+        let age = claim.releaseDate.map { $0.formatted(.relative(presentation: .named)) }
+        return [claim.signingChannel?.title, age].compactMap(\.self).joined(separator: " · ")
+    }
+}
+
+/// A video that plays when selected. Holding select offers "Go to Channel" where `openChannel` is given.
+struct VideoButton: View {
+    let video: Claim
+    @Binding var playing: Claim?
+    var openChannel: Binding<ChannelSummary?>?
+
+    var body: some View {
+        Button { playing = video } label: { VideoCard(claim: video) }
+            .buttonStyle(LiftButtonStyle())
+            .contextMenu {
+                if let openChannel, let channel = video.signingChannel {
+                    Button("Go to \(channel.title)", systemImage: "person.crop.circle") {
+                        openChannel.wrappedValue = ChannelSummary(channel)
+                    }
+                }
+            }
+    }
+}
+
+/// Four cards across, lined up with the row titles. An adaptive grid centred itself and left a ragged left edge.
+struct VideoGrid: View {
+    let videos: [Claim]
+    @Binding var playing: Claim?
+    var openChannel: Binding<ChannelSummary?>?
+
+    static let columns = Array(repeating: GridItem(.fixed(VideoCard.width), spacing: 40, alignment: .top), count: 4)
+
+    var body: some View {
+        LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 50) {
+            ForEach(videos) { VideoButton(video: $0, playing: $playing, openChannel: openChannel) }
+        }
     }
 }
 

@@ -17,13 +17,18 @@ struct Claim: Decodable, Identifiable, Hashable {
 
     /// For a channel, this is its avatar.
     func thumbnailURL(width: Int, height: Int) -> URL? {
-        guard let original = value?.thumbnail?.url, let scheme = URL(string: original)?.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" else { return nil }
-        if original.hasPrefix(Self.thumbnailOptimizer) { return URL(string: original) }
-        return URL(string: "\(Self.thumbnailOptimizer)s:\(width):\(height)/quality:85/plain/\(original)")
+        Self.optimized(value?.thumbnail?.url, width: width, height: height)
     }
 
     static let thumbnailOptimizer = "https://thumbnails.odycdn.com/optimize/"
+
+    /// Routes a thumbnail through Odysee's optimizer; nil unless it is a web URL.
+    static func optimized(_ original: String?, width: Int, height: Int) -> URL? {
+        guard let original, let scheme = URL(string: original)?.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else { return nil }
+        if original.hasPrefix(thumbnailOptimizer) { return URL(string: original) }
+        return URL(string: "\(thumbnailOptimizer)s:\(width):\(height)/quality:85/plain/\(original)")
+    }
     var duration: Duration? { value?.video?.duration.map { .seconds($0) } }
     var releaseDate: Date? { value?.releaseTime.flatMap(Double.init).map { Date(timeIntervalSince1970: $0) } }
 
@@ -53,11 +58,31 @@ struct Claim: Decodable, Identifiable, Hashable {
 
     struct ChannelValue: Decodable, Hashable {
         let title: String?
+        let thumbnail: Thumbnail?
     }
 
     enum CodingKeys: String, CodingKey {
         case claimId, name, value, signingChannel
         case permanentURL = "permanentUrl"
+    }
+}
+
+/// What a channel page needs, whether the channel came from search or from a video's uploader.
+struct ChannelSummary: Hashable {
+    let id: String
+    let title: String
+    let avatarURL: URL?
+
+    init(_ channel: Claim) {
+        id = channel.claimId
+        title = channel.title
+        avatarURL = channel.thumbnailURL(width: 400, height: 400)
+    }
+
+    init(_ channel: Claim.Channel) {
+        id = channel.claimId
+        title = channel.title
+        avatarURL = Claim.optimized(channel.value?.thumbnail?.url, width: 400, height: 400)
     }
 }
 

@@ -27,6 +27,7 @@ xcrun --sdk appletvsimulator swiftc -typecheck -swift-version 6 -default-isolati
 
 - JSON-RPC goes to `https://api.na-backend.odysee.com/api/v1/proxy?m=<method>`; public browsing needs no auth. Responses are snake_case; `OdyseeAPI.decoder` converts them.
 - Always list videos through `claim_search` (with `not_tags: ["mature"]`). It drops what Odysee filters; trending or search results that skip it pull in spam and blocked items whose streams return 401.
+- Resolution choice: transcoded videos have an HLS ladder (`<stream path>/master.m3u8`: 1080p/720p/360p/144p), but odysee.com only switches to it when a HEAD on `streaming_url` redirects there, and that HEAD returns 401 to Troy without browser headers. Building the playlist URL by hand also plays streams whose MP4 is refused (checked 2026-12-05), so don't, unless Odysee says otherwise.
 - `get` returns `streaming_url` (`player.odycdn.com/v6/streams/...mp4`). A 401 means Odysee refused that stream: show an error, never retry with spoofed headers.
 - Shorts: `claim_search` takes `exclude_shorts: true`; lighthouse search takes `exclude_shorts=true&exclude_shorts_aspect_ratio_lte=0.8&exclude_shorts_duration_lte=180` (odysee.com's own values).
 - A refused stream reaches AVPlayer as `URLError.userAuthenticationRequired` (-1013) within a second. Watch `AVPlayerItem.status` with classic KVO (`settledStatus()`); Combine's `publisher(for: \.status).values` never delivered the failure on tvOS 26.2.

@@ -20,6 +20,9 @@ Stack: SwiftUI, tvOS 17+, Swift 6, no third-party dependencies, no server of its
 
 - [x] Search finds channels as well as videos.
 - [x] Channel page: avatar, name, videos (newest first), loading more while scrolling. A banner can come later.
+- [x] Hold select on a video for "Go to <channel>".
+- [x] About tab: version, unofficial notice, privacy and content summary.
+- Resolution choice: blocked. See AGENTS.md; ask Odysee whether a third-party client may use a stream's `master.m3u8` (when its MP4 is allowed), or how to get the HLS redirect without a browser.
 - Video detail screen before playback: title, channel, date, description, "Play", and a way to open the channel.
 - Resume position stored on the device per video.
 

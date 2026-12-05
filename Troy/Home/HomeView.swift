@@ -6,6 +6,7 @@ struct HomeView: View {
     @State private var loading = true
     @State private var playing: Claim?
     @State private var attempt = 0
+    @State private var path: [ChannelSummary] = []
 
     struct Shelf: Identifiable {
         let category: HomeCategory
@@ -14,6 +15,10 @@ struct HomeView: View {
     }
 
     var body: some View {
+        NavigationStack(path: $path) { rows }
+    }
+
+    private var rows: some View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 48) {
                 ForEach(shelves) { shelf in
@@ -21,7 +26,7 @@ struct HomeView: View {
                         Text(shelf.category.label)
                             .font(.title3.bold())
                             .padding(.horizontal, 80)
-                        VideoShelf(videos: shelf.videos, playing: $playing)
+                        VideoShelf(videos: shelf.videos, playing: $playing, openChannel: .pushing(onto: $path))
                     }
                 }
             }
@@ -35,6 +40,7 @@ struct HomeView: View {
             }
         }
         .task(id: attempt) { await load() }
+        .navigationDestination(for: ChannelSummary.self) { ChannelView(channel: $0) }
         .fullScreenCover(item: $playing) { PlayerView(claim: $0) }
     }
 
@@ -93,14 +99,12 @@ struct HomeView: View {
 struct VideoShelf: View {
     let videos: [Claim]
     @Binding var playing: Claim?
+    var openChannel: Binding<ChannelSummary?>?
 
     var body: some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: 40) {
-                ForEach(videos) { video in
-                    Button { playing = video } label: { VideoCard(claim: video) }
-                        .buttonStyle(LiftButtonStyle())
-                }
+            LazyHStack(alignment: .top, spacing: 40) {
+                ForEach(videos) { VideoButton(video: $0, playing: $playing, openChannel: openChannel) }
             }
             .padding(.horizontal, 80)
             .padding(.vertical, 20)

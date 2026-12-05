@@ -8,11 +8,10 @@ struct SearchView: View {
     @State private var playing: Claim?
     @State private var attempt = 0
     @State private var nothingFound = false
-
-    private let columns = [GridItem(.adaptive(minimum: VideoCard.width), spacing: 40)]
+    @State private var path: [ChannelSummary] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     if !channels.isEmpty {
@@ -20,7 +19,7 @@ struct SearchView: View {
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 40) {
                                 ForEach(channels) { channel in
-                                    NavigationLink(value: channel) { ChannelCard(channel: channel) }
+                                    NavigationLink(value: ChannelSummary(channel)) { ChannelCard(channel: ChannelSummary(channel)) }
                                         .buttonStyle(LiftButtonStyle())
                                 }
                             }
@@ -33,13 +32,8 @@ struct SearchView: View {
                         if !channels.isEmpty {
                             Text("Videos").font(.title3.bold()).padding(.horizontal, 80)
                         }
-                        LazyVGrid(columns: columns, spacing: 50) {
-                            ForEach(videos) { video in
-                                Button { playing = video } label: { VideoCard(claim: video) }
-                                    .buttonStyle(LiftButtonStyle())
-                            }
-                        }
-                        .padding(.horizontal, 80)
+                        VideoGrid(videos: videos, playing: $playing, openChannel: .pushing(onto: $path))
+                            .padding(.horizontal, 80)
                     }
                 }
             }
@@ -52,7 +46,7 @@ struct SearchView: View {
             }
             .searchable(text: $query, prompt: "Videos and channels")
             .task(id: "\(attempt)|\(query)") { await search() }
-            .navigationDestination(for: Claim.self) { ChannelView(channel: $0) }
+            .navigationDestination(for: ChannelSummary.self) { ChannelView(channel: $0) }
         }
         .fullScreenCover(item: $playing) { PlayerView(claim: $0) }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A channel's videos, newest first, loading more as the viewer scrolls down.
 struct ChannelView: View {
-    let channel: Claim
+    let channel: ChannelSummary
     @State private var videos: [Claim] = []
     @State private var pagesLoaded = 0
     @State private var hasMore = true
@@ -10,22 +10,16 @@ struct ChannelView: View {
     @State private var playing: Claim?
 
     private static let pageSize = 24
-    private let columns = [GridItem(.adaptive(minimum: VideoCard.width), spacing: 40)]
 
     var body: some View {
         ScrollView {
             // Lazy, so the loading spinner at the end only appears (and fetches) once scrolled to.
             LazyVStack(alignment: .leading, spacing: 50) {
                 HStack(spacing: 30) {
-                    ChannelAvatar(channel: channel, size: 140)
+                    ChannelAvatar(url: channel.avatarURL, size: 140)
                     Text(channel.title).font(.title2.bold())
                 }
-                LazyVGrid(columns: columns, spacing: 50) {
-                    ForEach(videos) { video in
-                        Button { playing = video } label: { VideoCard(claim: video) }
-                            .buttonStyle(LiftButtonStyle())
-                    }
-                }
+                VideoGrid(videos: videos, playing: $playing)
                 if let error {
                     ProblemView(error: error) { self.error = nil }
                 } else if hasMore {
@@ -45,7 +39,7 @@ struct ChannelView: View {
 
     private func loadMore() async {
         do {
-            let next = try await OdyseeAPI().videos(inChannel: channel.claimId, page: pagesLoaded + 1, pageSize: Self.pageSize)
+            let next = try await OdyseeAPI().videos(inChannel: channel.id, page: pagesLoaded + 1, pageSize: Self.pageSize)
             // A new upload shifts the pages by one, so skip anything already shown.
             let known = Set(videos.map(\.id))
             videos += next.filter { !known.contains($0.id) }
@@ -60,11 +54,11 @@ struct ChannelView: View {
 }
 
 struct ChannelCard: View {
-    let channel: Claim
+    let channel: ChannelSummary
 
     var body: some View {
         VStack(spacing: 16) {
-            ChannelAvatar(channel: channel, size: 200)
+            ChannelAvatar(url: channel.avatarURL, size: 200)
             Text(channel.title)
                 .font(.callout)
                 .lineLimit(2, reservesSpace: true)
@@ -75,12 +69,19 @@ struct ChannelCard: View {
 }
 
 struct ChannelAvatar: View {
-    let channel: Claim
+    let url: URL?
     let size: CGFloat
 
     var body: some View {
-        Thumbnail(url: channel.thumbnailURL(width: 400, height: 400))
+        Thumbnail(url: url)
             .frame(width: size, height: size)
             .clipShape(.circle)
+    }
+}
+
+extension Binding where Value == ChannelSummary? {
+    /// Opening a channel pushes it onto a navigation path; reading always gives nil.
+    static func pushing(onto path: Binding<[ChannelSummary]>) -> Binding<ChannelSummary?> {
+        Binding(get: { nil }, set: { if let channel = $0 { path.wrappedValue.append(channel) } })
     }
 }
