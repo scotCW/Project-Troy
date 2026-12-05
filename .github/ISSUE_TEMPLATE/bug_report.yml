@@ -1,0 +1,26 @@
+name: Bug report
+description: Something in Troy doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Troy is an unofficial app. Problems with Odysee itself (your account, a channel, missing videos everywhere) belong with Odysee support.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Video or channel link
+      description: The odysee.com link, if the problem is with a specific video or channel.
+  - type: input
+    id: versions
+    attributes:
+      label: Troy version and tvOS version
+      placeholder: Troy 0.1.0, tvOS 26.2, Apple TV 4K (3rd generation)
+    validations:
+      required: true

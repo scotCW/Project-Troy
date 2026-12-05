@@ -1,0 +1,38 @@
+# AGENTS.md
+
+Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `MainActor` default isolation, no dependencies. Plan and status: `docs/v1-plan.md`.
+
+## Layout
+
+- `Troy.xcodeproj`: hand-maintained, uses file-system synchronized groups (objectVersion 77), so new files under `Troy/` and `TroyTests/` are picked up without editing the project.
+- `Troy/Odysee/`: the only code that talks to Odysee (`OdyseeAPI`) and the decoded models.
+- `Troy/Home`, `Troy/Search`, `Troy/Player`: screens.
+- `TroyTests/`: Swift Testing; decoding fixtures are trimmed real responses.
+
+## Commands
+
+```bash
+xcodebuild -project Troy.xcodeproj -scheme Troy -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' test
+```
+
+Without a tvOS simulator runtime, a quick type check:
+
+```bash
+xcrun --sdk appletvsimulator swiftc -typecheck -swift-version 6 -default-isolation MainActor -target arm64-apple-tvos17.0-simulator $(find Troy -name '*.swift')
+```
+
+## Odysee pitfalls
+
+- JSON-RPC goes to `https://api.na-backend.odysee.com/api/v1/proxy?m=<method>`; public browsing needs no auth. Responses are snake_case; `OdyseeAPI.decoder` converts them.
+- Always list videos through `claim_search` (with `not_tags: ["mature"]`). It drops what Odysee filters; trending or search results that skip it pull in spam and blocked items whose streams return 401.
+- `get` returns `streaming_url` (`player.odycdn.com/v6/streams/...mp4`). A 401 means Odysee refused that stream: show an error, never retry with spoofed headers.
+- Shorts: `claim_search` takes `exclude_shorts: true`; lighthouse search takes `exclude_shorts=true&exclude_shorts_aspect_ratio_lte=0.8&exclude_shorts_duration_lte=180` (odysee.com's own values).
+- A refused stream reaches AVPlayer as `URLError.userAuthenticationRequired` (-1013) within a second. Watch `AVPlayerItem.status` with classic KVO (`settledStatus()`); Combine's `publisher(for: \.status).values` never delivered the failure on tvOS 26.2.
+- Home rows are fetched by `HomeView` itself, four at a time. Don't move loading into each lazy row: those tasks get cancelled offscreen and rows silently disappear.
+- Home rows come from `https://odysee.com/$/api/content/v2/get` (`data.<lang>.categories`), keys already camelCase.
+- `api.odysee.com` is Odysee's internal API (accounts, follows, views). Re-check behaviour against Odysee's own clients before relying on an endpoint.
+- Sign-in will use the OAuth device flow on `sso.odysee.com` with Troy's own client ID (not yet issued). Never borrow another client's ID, and never log tokens.
+
+## Branding
+
+Never use "Odysee" in the app name, icon or UI branding; "for Odysee" in descriptions is fine. Keep the "unofficial" notice in the README and, later, the About screen.

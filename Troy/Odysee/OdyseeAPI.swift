@@ -1,0 +1,161 @@
+import Foundation
+
+/// Talks to Odysee's public endpoints. Browsing needs no account; see docs/v1-plan.md for the endpoints and why they were chosen.
+struct OdyseeAPI {
+    var session: URLSession = .shared
+
+    static let proxyURL = URL(string: "https://api.na-backend.odysee.com/api/v1/proxy")!
+    static let homeURL = URL(string: "https://odysee.com/$/api/content/v2/get")!
+    static let searchURL = URL(string: "https://lighthouse.odysee.tv/search")!
+
+    // Odysee's own clients hide these from general browsing.
+    static let hiddenTags = ["mature"]
+
+    // Troy has no vertical Shorts player, so Shorts are always hidden. Thresholds match odysee.com's "hide shorts" setting.
+    static let shortsAspectRatioAtMost = "0.8"
+    static let shortsDurationAtMost = "180"
+
+    enum APIError: LocalizedError {
+        case rpc(String)
+        case badResponse(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .rpc(let message): message
+            case .badResponse(let status): "Odysee returned HTTP \(status)."
+            }
+        }
+    }
+
+    // MARK: Home
+
+    func homeCategories(language: String = "en") async throws -> [HomeCategory] {
+        struct Response: Decodable {
+            let data: [String: Section]
+            struct Section: Decodable { let categories: [String: HomeCategory] }
+        }
+        let response: Response = try await get(Self.homeURL)
+        let section = response.data[language] ?? response.data["en"]
+        return (section.map { Array($0.categories.values) } ?? [])
+            .filter { !($0.channelIds ?? []).isEmpty }
+            .sorted { ($0.sortOrder ?? .max, $0.label) < ($1.sortOrder ?? .max, $1.label) }
+    }
+
+    /// Recent videos for a home row, mirroring how odysee.com fills the same row.
+    func videos(for category: HomeCategory, page: Int = 1) async throws -> [Claim] {
+        var params = videoFilters(page: page, pageSize: category.pageSize ?? 24)
+        params["channel_ids"] = category.channelIds ?? []
+        params["order_by"] = ["release_time"]
+        if let limit = category.channelLimit.flatMap(Int.init) {
+            params["limit_claims_per_channel"] = limit
+        }
+        if let days = category.daysOfContent {
+            let since = Int(Date.now.timeIntervalSince1970) - days * 86_400
+            params["release_time"] = ">\(since)"
+        }
+        return try await claimSearch(params)
+    }
+
+    // MARK: Search
+
+    func search(_ text: String, size: Int = 30) async throws -> [Claim] {
+        struct Hit: Decodable { let claimId: String }
+        var components = URLComponents(url: Self.searchURL, resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            .init(name: "s", value: text),
+            .init(name: "size", value: String(size)),
+            .init(name: "from", value: "0"),
+            .init(name: "claimType", value: "file"),
+            .init(name: "mediaType", value: "video"),
+            .init(name: "nsfw", value: "false"),
+            .init(name: "free_only", value: "true"),
+            .init(name: "exclude_shorts", value: "true"),
+            .init(name: "exclude_shorts_aspect_ratio_lte", value: Self.shortsAspectRatioAtMost),
+            .init(name: "exclude_shorts_duration_lte", value: Self.shortsDurationAtMost),
+        ]
+        let hits: [Hit] = try await get(components.url!)
+        guard !hits.isEmpty else { return [] }
+
+        var params = videoFilters(page: 1, pageSize: hits.count)
+        params["claim_ids"] = hits.map(\.claimId)
+        let claims = try await claimSearch(params)
+        // claim_search drops anything Odysee filters; keep the search engine's ranking for the rest.
+        let rank = Dictionary(hits.enumerated().map { ($1.claimId, $0) }, uniquingKeysWith: { first, _ in first })
+        return claims.sorted { rank[$0.claimId, default: .max] < rank[$1.claimId, default: .max] }
+    }
+
+    // MARK: Playback
+
+    func streamingURL(for claim: Claim) async throws -> URL {
+        struct Result: Decodable { let streamingUrl: String }
+        let result: Result = try await rpc("get", ["uri": claim.permanentURL])
+        // Only hand AVPlayer a stream from Odysee's own CDN, over TLS.
+        guard let url = URL(string: result.streamingUrl), url.scheme == "https",
+              let host = url.host()?.lowercased(), host == "odycdn.com" || host.hasSuffix(".odycdn.com")
+        else { throw PlaybackRefused() }
+        return url
+    }
+
+    // MARK: Plumbing
+
+    private func videoFilters(page: Int, pageSize: Int) -> [String: Any] {
+        [
+            "page": page,
+            "page_size": pageSize,
+            "claim_type": ["stream"],
+            "stream_types": ["video"],
+            "has_source": true,
+            "fee_amount": "<=0",
+            "not_tags": Self.hiddenTags,
+            "exclude_shorts": true,
+            "no_totals": true,
+        ]
+    }
+
+    private func claimSearch(_ params: [String: Any]) async throws -> [Claim] {
+        struct Page: Decodable { let items: [Claim] }
+        let page: Page = try await rpc("claim_search", params)
+        return page.items
+    }
+
+    func rpc<T: Decodable>(_ method: String, _ params: [String: Any]) async throws -> T {
+        var components = URLComponents(url: Self.proxyURL, resolvingAgainstBaseURL: false)!
+        components.queryItems = [.init(name: "m", value: method)]
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "POST"
+        request.setValue("application/json-rpc", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "jsonrpc": "2.0", "method": method, "params": params, "id": 1,
+        ])
+
+        let envelope: RPCEnvelope<T> = try await send(request)
+        if let error = envelope.error { throw APIError.rpc(error.message) }
+        guard let result = envelope.result else { throw APIError.rpc("Odysee returned an empty response.") }
+        return result
+    }
+
+    private func get<T: Decodable>(_ url: URL) async throws -> T {
+        try await send(URLRequest(url: url))
+    }
+
+    private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let (data, response) = try await session.data(for: request)
+        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
+            throw APIError.badResponse(status)
+        }
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+}
+
+private struct RPCEnvelope<T: Decodable>: Decodable {
+    let result: T?
+    let error: Message?
+
+    struct Message: Decodable { let message: String }
+}

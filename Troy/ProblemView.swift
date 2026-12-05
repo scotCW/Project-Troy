@@ -1,0 +1,62 @@
+import SwiftUI
+
+/// Odysee's CDN refused a stream (e.g. HTTP 401). AVPlayer only reports a generic failure, so the player raises this instead.
+struct PlaybackRefused: Error {}
+
+/// Turns an error into something a viewer can act on: what happened and whether retrying can help.
+struct Problem {
+    let title: String
+    let message: String
+    let systemImage: String
+
+    init(_ error: Error) {
+        switch error {
+        case let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed].contains(error.code):
+            self.init("You're offline", "Check this Apple TV's network connection, then try again.", "wifi.slash")
+        case let error as URLError where [.timedOut, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code):
+            self.init("Odysee isn't responding", "Odysee's servers didn't answer. Try again in a moment.", "exclamationmark.icloud")
+        case OdyseeAPI.APIError.badResponse(let status) where status >= 500:
+            self.init("Odysee isn't responding", "Odysee's servers reported a problem. Try again in a moment.", "exclamationmark.icloud")
+        case _ where Self.isRefusal(error):
+            self.init("This video isn't available", "Odysee won't stream it right now. It may have been removed or restricted.", "play.slash")
+        // Odysee's own error text is not shown: it is written for developers and can be misleading.
+        case OdyseeAPI.APIError.rpc:
+            self.init("Odysee couldn't do that", "Odysee reported a problem with this request. Try again in a moment.", "exclamationmark.icloud")
+        case is DecodingError:
+            self.init("Unexpected reply from Odysee", "Troy couldn't read Odysee's response. Troy may need an update.", "exclamationmark.triangle")
+        default:
+            self.init("Something went wrong", error.localizedDescription, "exclamationmark.triangle")
+        }
+    }
+
+    private static func isRefusal(_ error: Error) -> Bool {
+        switch error {
+        // AVPlayer reports Odysee's CDN refusing a stream (HTTP 401) as userAuthenticationRequired.
+        case let error as URLError: [.userAuthenticationRequired, .noPermissionsToReadFile, .fileDoesNotExist, .resourceUnavailable].contains(error.code)
+        case is PlaybackRefused, OdyseeAPI.APIError.badResponse: true
+        default: false
+        }
+    }
+
+    private init(_ title: String, _ message: String, _ systemImage: String) {
+        self.title = title
+        self.message = message
+        self.systemImage = systemImage
+    }
+}
+
+struct ProblemView: View {
+    let error: Error
+    let retry: () -> Void
+
+    var body: some View {
+        let problem = Problem(error)
+        ContentUnavailableView {
+            Label(problem.title, systemImage: problem.systemImage)
+        } description: {
+            Text(problem.message)
+        } actions: {
+            Button("Try Again", action: retry)
+        }
+    }
+}

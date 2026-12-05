@@ -1,0 +1,54 @@
+# Troy TV v1 plan
+
+Troy is an **unofficial, third-party** Apple TV app for watching Odysee. It is not made, endorsed or supported by Odysee Inc. Odysee lists "Apple TV app development" as an open contribution track at <https://odysee.com/$/contribute>, and an official app may appear; Troy stays independent and must never look like that app.
+
+Stack: SwiftUI, tvOS 17+, Swift 6, no third-party dependencies, no server of its own.
+
+## Milestones
+
+### 1. MVP (before the first push to GitHub)
+
+- [x] Home: Odysee's curated rows (Tech, Gaming, Music, ...) from `/$/api/content/v2/get`, each filled with `claim_search` the same way odysee.com does.
+- [x] Search: Odysee's search service (lighthouse) for IDs, then `claim_search` for the details, so anything Odysee filters stays out.
+- [x] Playback: `get` returns the streaming URL, played with `AVPlayerViewController` (system transport bar, Siri Remote gestures, title metadata in the info panel).
+- [x] Run on the tvOS simulator: home rows, focus, playback and back all work. Search results were checked through the app's API code; typing in the simulator's on-screen keyboard still needs a manual check.
+- [x] Clear error states with Try Again: offline, Odysee not responding, a video Odysee refuses to stream, an unreadable reply.
+- [x] Placeholder app icon and Top Shelf image (Playfair Display wordmark, OFL).
+- [x] Hide Shorts everywhere, the same way odysee.com's "hide shorts" setting does.
+
+### 2. Channels and video detail
+
+- Video detail screen before playback: title, channel, date, description, "Play".
+- Channel page: avatar, banner, videos (newest first), paging.
+- Resume position stored on the device per video.
+
+### 3. Sign-in, following, history
+
+- Sign-in with Odysee's device flow: the TV shows a code, you approve it on your phone or computer at `odysee.com/$/activate`. This is an OAuth 2.0 device grant on Odysee's Keycloak (`sso.odysee.com`, realm `Users`).
+  **Blocked:** needs Troy's own client ID from Odysee. Odysee's own technical notes say each TV client should use its own ID. Ask on Odysee's Discord (linked from the contribute page).
+- Following: read followed channels and show a "Following" feed; follow/unfollow from channel pages. Follows live in Odysee's synced preferences; the exact read path for a non-wallet client still needs confirming.
+- Watch history: Odysee records views server-side (`file/view`) and also lets clients keep history locally. v1 keeps history on the device; server sync later if the endpoints prove stable.
+- Tokens live in the Keychain only. Odysee's internal API takes `auth_token` as a query or body parameter: send it in POST bodies where possible, and never log a URL or request that carries it.
+- Sign out clears every token and all local data on the device.
+
+### 4. App Store readiness
+
+- Real icon and Top Shelf artwork; App Store name "Troy TV", home-screen name "Troy".
+- Subtitle/description may say "for Odysee"; no Odysee name or logo in the icon, name or branding (Odysee ToS §6; trademark reg. 6771773). Ask Odysee in writing before using their name more prominently.
+- Privacy policy and "not affiliated with Odysee" notice in the app (Settings/About) and on the store page.
+- TestFlight on a real Apple TV: "Open Troy", "Open Troy TV", App Store search for "Troy TV".
+- Trademark and domain checks listed in the project bootstrap notes.
+
+## Odysee rules that shape the code
+
+From the Terms of Service (last updated February 2025) and Odysee's `llms.txt` developer notes, read 2026-12-04:
+
+- Don't overburden the service (ToS §5a): debounce search, page lazily, no background polling beyond what Odysee's own clients do.
+- Don't circumvent filtering or security (ToS §5i): only show what `claim_search` returns, hide `mature` content, never work around a refused stream (no spoofed Referer/Origin headers).
+- Don't imply association with Odysee (ToS §6, §7).
+- Internal `api.odysee.com` endpoints are described by Odysee as an internal contract that third parties should re-validate against current official clients before relying on them.
+- Never log auth tokens.
+
+## Users own their data
+
+Troy keeps very little: once sign-in exists, a token in the Keychain plus local history and resume points. "Sign out and erase" removes all of it in two steps (choose, then confirm). Accounts themselves are Odysee's; account deletion and data export are done on odysee.com, and the app links there.
