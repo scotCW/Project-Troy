@@ -25,7 +25,13 @@ From the command line:
 xcodebuild -project Troy.xcodeproj -scheme Troy -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' test
 ```
 
-To run on a real Apple TV, set your own team under *Signing & Capabilities*, and change the bundle identifier if `app.Troy-TV` is not yours.
+To run on a real Apple TV, create `Config/Local.xcconfig` (git ignores it) with your Team ID:
+
+```
+DEVELOPMENT_TEAM = YOURTEAMID
+```
+
+Change the bundle identifier too if `app.Troy-TV` is not yours. Choosing a team in Xcode's *Signing & Capabilities* also works, but it writes your Team ID into the project file.
 
 ## Privacy
 

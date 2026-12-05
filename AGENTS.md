@@ -8,6 +8,8 @@ Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `
 - `Troy/Odysee/`: the only code that talks to Odysee (`OdyseeAPI`) and the decoded models.
 - `Troy/Home`, `Troy/Search`, `Troy/Player`: screens.
 - `TroyTests/`: Swift Testing; decoding fixtures are trimmed real responses.
+- `Config/Signing.xcconfig`: the project's base config. It includes the git-ignored `Config/Local.xcconfig` for `DEVELOPMENT_TEAM`; never commit a Team ID to the project file.
+- Project object IDs follow `A1000000000000000000xxxx`; check an ID is unused before adding one, or Xcode reports the project as damaged.
 
 ## Commands
 

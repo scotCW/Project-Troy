@@ -4,3 +4,4 @@ DerivedData/
 build/
 *.xcresult
 .env
+Config/Local.xcconfig

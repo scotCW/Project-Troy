@@ -1,0 +1,5 @@
+// Signing stays out of the repo so nobody's Apple team is published.
+// To run on a real Apple TV, create Config/Local.xcconfig (git ignores it) containing:
+//   DEVELOPMENT_TEAM = <your Team ID>
+// Set it there, not in Xcode's Signing & Capabilities: Xcode writes that choice into the project file.
+#include? "Local.xcconfig"
