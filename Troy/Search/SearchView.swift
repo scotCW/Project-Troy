@@ -14,6 +14,13 @@ struct SearchView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
+                    // Inside the scroll view, not an overlay: an overlay on top of the results was out of the
+                    // remote's reach, so Try Again couldn't be selected.
+                    if let error {
+                        ProblemView(error: error) { attempt += 1 }
+                            .frame(maxWidth: .infinity)
+                            .focusSection()
+                    }
                     if !channels.isEmpty {
                         Text("Channels").font(.title3.bold()).padding(.horizontal, 80)
                         ScrollView(.horizontal) {
@@ -38,9 +45,7 @@ struct SearchView: View {
                 }
             }
             .overlay {
-                if let error {
-                    ProblemView(error: error) { attempt += 1 }
-                } else if nothingFound {
+                if nothingFound {
                     ContentUnavailableView.search(text: query)
                 }
             }
@@ -52,16 +57,20 @@ struct SearchView: View {
     }
 
     private func search() async {
+        // A new query clears the last problem straight away rather than after the next successful search.
         nothingFound = false
+        error = nil
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2 else {
+        // Odysee's search engine needs at least 3 characters.
+        guard text.count >= 3 else {
             channels = []
             videos = []
             error = nil
             return
         }
-        // Debounce: typing on the Siri Remote is slow, so wait for a pause before hitting the network.
-        try? await Task.sleep(for: .milliseconds(400))
+        // Debounce: typing on the Siri Remote is slow, so wait for a pause before hitting the network
+        // (each search is four requests, and Odysee rate-limits bursts).
+        try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
         do {
             let api = OdyseeAPI()

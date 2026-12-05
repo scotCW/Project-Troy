@@ -20,6 +20,15 @@ struct ProblemTests {
         #expect(Problem(URLError(.userAuthenticationRequired)).title == "This video isn't available")
     }
 
+    @Test func rateLimited() {
+        #expect(Problem(OdyseeAPI.APIError.badResponse(429)).title == "Odysee is busy")
+    }
+
+    // A rejected request isn't a video problem; it used to read "This video isn't available" in search.
+    @Test func badRequestIsNotARefusal() {
+        #expect(Problem(OdyseeAPI.APIError.badResponse(400)).title == "Odysee couldn't do that")
+    }
+
     @Test func odyseeErrorTextIsNotShown() {
         let problem = Problem(OdyseeAPI.APIError.rpc("internal: something misleading"))
         #expect(!problem.message.contains("misleading"))

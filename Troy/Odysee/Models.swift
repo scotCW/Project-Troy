@@ -65,6 +65,16 @@ struct Claim: Decodable, Identifiable, Hashable {
         case claimId, name, value, signingChannel
         case permanentURL = "permanentUrl"
     }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        claimId = try container.decode(String.self, forKey: .claimId)
+        name = try container.decode(String.self, forKey: .name)
+        permanentURL = try container.decode(String.self, forKey: .permanentURL)
+        value = try container.decodeIfPresent(Value.self, forKey: .value)
+        // Odysee sometimes sends a partial uploader record (no claim_id); that shouldn't sink the whole result list.
+        signingChannel = try? container.decodeIfPresent(Channel.self, forKey: .signingChannel)
+    }
 }
 
 /// What a channel page needs, whether the channel came from search or from a video's uploader.

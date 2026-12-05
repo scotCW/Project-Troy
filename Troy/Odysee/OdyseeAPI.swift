@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Talks to Odysee's public endpoints. Browsing needs no account; see docs/v1-plan.md for the endpoints and why they were chosen.
 struct OdyseeAPI {
@@ -103,8 +104,13 @@ struct OdyseeAPI {
             .init(name: "from", value: "0"),
             .init(name: "nsfw", value: "false"),
         ] + filters
-        let hits: [Hit] = try await get(components.url!)
-        return hits.map(\.claimId)
+        do {
+            let hits: [Hit] = try await get(components.url!)
+            return hits.map(\.claimId)
+        } catch APIError.badResponse(400) {
+            // The search engine rejects queries it can't use (fewer than 3 letters, only symbols): no results, not an error.
+            return []
+        }
     }
 
     /// claim_search drops anything Odysee filters; keep the search engine's ranking for the rest.
@@ -168,11 +174,29 @@ struct OdyseeAPI {
     }
 
     private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        // Logs the path only: queries are the viewer's searches, and a future auth token must never reach a log.
+        let endpoint = request.url.map { "\($0.host() ?? "")\($0.path())" } ?? "?"
         let (data, response) = try await session.data(for: request)
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
+            Self.report("\(endpoint) returned HTTP \(status)")
             throw APIError.badResponse(status)
         }
-        return try Self.decoder.decode(T.self, from: data)
+        do {
+            return try Self.decoder.decode(T.self, from: data)
+        } catch {
+            Self.report("\(endpoint) reply didn't decode: \(error)")
+            throw error
+        }
+    }
+
+    private static let log = Logger(subsystem: "app.Troy-TV", category: "api")
+
+    private static func report(_ message: String) {
+        log.error("\(message, privacy: .public)")
+        #if DEBUG
+        // Also on stderr, so `devicectl device process launch --console` shows it from a real Apple TV.
+        FileHandle.standardError.write(Data("Troy API: \(message)\n".utf8))
+        #endif
     }
 
     static let decoder: JSONDecoder = {

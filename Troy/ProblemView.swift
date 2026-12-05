@@ -17,10 +17,12 @@ struct Problem {
             self.init("Odysee isn't responding", "Odysee's servers didn't answer. Try again in a moment.", "exclamationmark.icloud")
         case OdyseeAPI.APIError.badResponse(let status) where status >= 500:
             self.init("Odysee isn't responding", "Odysee's servers reported a problem. Try again in a moment.", "exclamationmark.icloud")
+        case OdyseeAPI.APIError.badResponse(429):
+            self.init("Odysee is busy", "Odysee asked Troy to slow down. Wait a moment, then try again.", "hourglass")
         case _ where Self.isRefusal(error):
             self.init("This video isn't available", "Odysee won't stream it right now. It may have been removed or restricted.", "play.slash")
         // Odysee's own error text is not shown: it is written for developers and can be misleading.
-        case OdyseeAPI.APIError.rpc:
+        case OdyseeAPI.APIError.rpc, OdyseeAPI.APIError.badResponse:
             self.init("Odysee couldn't do that", "Odysee reported a problem with this request. Try again in a moment.", "exclamationmark.icloud")
         case is DecodingError:
             self.init("Unexpected reply from Odysee", "Troy couldn't read Odysee's response. Troy may need an update.", "exclamationmark.triangle")
@@ -33,7 +35,8 @@ struct Problem {
         switch error {
         // AVPlayer reports Odysee's CDN refusing a stream (HTTP 401) as userAuthenticationRequired.
         case let error as URLError: [.userAuthenticationRequired, .noPermissionsToReadFile, .fileDoesNotExist, .resourceUnavailable].contains(error.code)
-        case is PlaybackRefused, OdyseeAPI.APIError.badResponse: true
+        case is PlaybackRefused: true
+        case OdyseeAPI.APIError.badResponse(let status): [401, 403, 404, 410].contains(status)
         default: false
         }
     }
