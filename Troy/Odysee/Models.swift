@@ -1,6 +1,7 @@
 import Foundation
 
 /// A published item on Odysee: a video ("stream") or a channel. Only the fields Troy uses are decoded.
+/// The same type serves both, since the fields Troy shows (title, thumbnail) are shared.
 struct Claim: Decodable, Identifiable, Hashable {
     let claimId: String
     let name: String
@@ -12,11 +13,14 @@ struct Claim: Decodable, Identifiable, Hashable {
     var title: String { value?.title ?? name }
     /// Uploaders can point thumbnails at any host. Loading them through Odysee's optimizer (as odysee.com does)
     /// keeps the viewer's IP away from those hosts and caps the image size.
-    var thumbnailURL: URL? {
+    var thumbnailURL: URL? { thumbnailURL(width: 800, height: 450) }
+
+    /// For a channel, this is its avatar.
+    func thumbnailURL(width: Int, height: Int) -> URL? {
         guard let original = value?.thumbnail?.url, let scheme = URL(string: original)?.scheme?.lowercased(),
               scheme == "https" || scheme == "http" else { return nil }
         if original.hasPrefix(Self.thumbnailOptimizer) { return URL(string: original) }
-        return URL(string: "\(Self.thumbnailOptimizer)s:800:450/quality:85/plain/\(original)")
+        return URL(string: "\(Self.thumbnailOptimizer)s:\(width):\(height)/quality:85/plain/\(original)")
     }
 
     static let thumbnailOptimizer = "https://thumbnails.odycdn.com/optimize/"

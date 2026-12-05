@@ -7,13 +7,8 @@ struct VideoCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AsyncImage(url: claim.thumbnailURL) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                Rectangle().fill(.quaternary)
-            }
+            Thumbnail(url: claim.thumbnailURL)
             .frame(width: Self.width, height: Self.width * 9 / 16)
-            .clipped()
             .overlay(alignment: .bottomTrailing) {
                 if let duration = claim.duration {
                     Text(duration, format: .time(pattern: duration >= .seconds(3600) ? .hourMinuteSecond : .minuteSecond))
@@ -40,7 +35,7 @@ struct VideoCard: View {
     }
 }
 
-/// Lifts the focused card. `.borderless` only highlights a plain `Image`, so an `AsyncImage` thumbnail would show no focus at all.
+/// Lifts the focused card. `.borderless` only highlights a plain `Image`, so a loaded thumbnail would show no focus at all.
 struct LiftButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Lifted(configuration: configuration)

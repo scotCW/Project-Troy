@@ -18,8 +18,9 @@ Stack: SwiftUI, tvOS 17+, Swift 6, no third-party dependencies, no server of its
 
 ### 2. Channels and video detail
 
-- Video detail screen before playback: title, channel, date, description, "Play".
-- Channel page: avatar, banner, videos (newest first), paging.
+- [x] Search finds channels as well as videos.
+- [x] Channel page: avatar, name, videos (newest first), loading more while scrolling. A banner can come later.
+- Video detail screen before playback: title, channel, date, description, "Play", and a way to open the channel.
 - Resume position stored on the device per video.
 
 ### 3. Sign-in, following, history
@@ -38,6 +39,8 @@ Stack: SwiftUI, tvOS 17+, Swift 6, no third-party dependencies, no server of its
 - Privacy policy and "not affiliated with Odysee" notice in the app (Settings/About) and on the store page.
 - TestFlight on a real Apple TV: "Open Troy", "Open Troy TV", App Store search for "Troy TV".
 - Trademark and domain checks listed in the project bootstrap notes.
+- User-generated content (App Store guideline 1.2): a Report action per video (a QR code for Odysee's own report page) and "Hide this channel", kept on the device.
+- Some creators' streams are refused outside odysee.com (HTTP 401 for every video on, for example, Scott Manley's channel). Troy shows "This video isn't available"; consider marking or hiding these before playback if Odysee exposes a reliable signal.
 
 ## Odysee rules that shape the code
 

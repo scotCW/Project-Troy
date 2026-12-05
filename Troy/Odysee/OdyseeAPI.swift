@@ -56,31 +56,60 @@ struct OdyseeAPI {
         return try await claimSearch(params)
     }
 
+    /// The newest videos from one channel.
+    func videos(inChannel channelID: String, page: Int, pageSize: Int) async throws -> [Claim] {
+        var params = videoFilters(page: page, pageSize: pageSize)
+        params["channel_ids"] = [channelID]
+        params["order_by"] = ["release_time"]
+        return try await claimSearch(params)
+    }
+
     // MARK: Search
 
     func search(_ text: String, size: Int = 30) async throws -> [Claim] {
+        let ids = try await lighthouse(text, size: size, [
+            .init(name: "claimType", value: "file"),
+            .init(name: "mediaType", value: "video"),
+            .init(name: "free_only", value: "true"),
+            .init(name: "exclude_shorts", value: "true"),
+            .init(name: "exclude_shorts_aspect_ratio_lte", value: Self.shortsAspectRatioAtMost),
+            .init(name: "exclude_shorts_duration_lte", value: Self.shortsDurationAtMost),
+        ])
+        guard !ids.isEmpty else { return [] }
+        var params = videoFilters(page: 1, pageSize: ids.count)
+        params["claim_ids"] = ids
+        return ranked(try await claimSearch(params), by: ids)
+    }
+
+    func searchChannels(_ text: String, size: Int = 12) async throws -> [Claim] {
+        let ids = try await lighthouse(text, size: size, [.init(name: "claimType", value: "channel")])
+        guard !ids.isEmpty else { return [] }
+        return ranked(try await claimSearch([
+            "claim_ids": ids,
+            "claim_type": ["channel"],
+            "not_tags": Self.hiddenTags,
+            "page_size": ids.count,
+            "no_totals": true,
+        ]), by: ids)
+    }
+
+    /// Claim IDs from Odysee's search engine, best match first.
+    private func lighthouse(_ text: String, size: Int, _ filters: [URLQueryItem]) async throws -> [String] {
         struct Hit: Decodable { let claimId: String }
         var components = URLComponents(url: Self.searchURL, resolvingAgainstBaseURL: false)!
         components.queryItems = [
             .init(name: "s", value: text),
             .init(name: "size", value: String(size)),
             .init(name: "from", value: "0"),
-            .init(name: "claimType", value: "file"),
-            .init(name: "mediaType", value: "video"),
             .init(name: "nsfw", value: "false"),
-            .init(name: "free_only", value: "true"),
-            .init(name: "exclude_shorts", value: "true"),
-            .init(name: "exclude_shorts_aspect_ratio_lte", value: Self.shortsAspectRatioAtMost),
-            .init(name: "exclude_shorts_duration_lte", value: Self.shortsDurationAtMost),
-        ]
+        ] + filters
         let hits: [Hit] = try await get(components.url!)
-        guard !hits.isEmpty else { return [] }
+        return hits.map(\.claimId)
+    }
 
-        var params = videoFilters(page: 1, pageSize: hits.count)
-        params["claim_ids"] = hits.map(\.claimId)
-        let claims = try await claimSearch(params)
-        // claim_search drops anything Odysee filters; keep the search engine's ranking for the rest.
-        let rank = Dictionary(hits.enumerated().map { ($1.claimId, $0) }, uniquingKeysWith: { first, _ in first })
+    /// claim_search drops anything Odysee filters; keep the search engine's ranking for the rest.
+    private func ranked(_ claims: [Claim], by ids: [String]) -> [Claim] {
+        let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         return claims.sorted { rank[$0.claimId, default: .max] < rank[$1.claimId, default: .max] }
     }
 

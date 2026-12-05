@@ -54,6 +54,11 @@ struct ThumbnailTests {
         #expect(try claim(thumbnail: url).thumbnailURL?.absoluteString == url)
     }
 
+    @Test func channelAvatarIsSquare() throws {
+        let url = try claim(thumbnail: "https://thumbnails.lbry.com/UCx").thumbnailURL(width: 400, height: 400)
+        #expect(url?.absoluteString == "https://thumbnails.odycdn.com/optimize/s:400:400/quality:85/plain/https://thumbnails.lbry.com/UCx")
+    }
+
     @Test func nonWebSchemeIsDropped() throws {
         #expect(try claim(thumbnail: "file:///etc/hosts").thumbnailURL == nil)
     }

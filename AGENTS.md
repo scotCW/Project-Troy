@@ -28,7 +28,9 @@ xcrun --sdk appletvsimulator swiftc -typecheck -swift-version 6 -default-isolati
 - `get` returns `streaming_url` (`player.odycdn.com/v6/streams/...mp4`). A 401 means Odysee refused that stream: show an error, never retry with spoofed headers.
 - Shorts: `claim_search` takes `exclude_shorts: true`; lighthouse search takes `exclude_shorts=true&exclude_shorts_aspect_ratio_lte=0.8&exclude_shorts_duration_lte=180` (odysee.com's own values).
 - A refused stream reaches AVPlayer as `URLError.userAuthenticationRequired` (-1013) within a second. Watch `AVPlayerItem.status` with classic KVO (`settledStatus()`); Combine's `publisher(for: \.status).values` never delivered the failure on tvOS 26.2.
-- Home rows are fetched by `HomeView` itself, four at a time. Don't move loading into each lazy row: those tasks get cancelled offscreen and rows silently disappear.
+- Thumbnails go through `Thumbnail`, not `AsyncImage`: AsyncImage never retries, and on a real Apple TV whole rows stayed blank.
+- A cancelled URLSession request throws `URLError.cancelled`, not `CancellationError`; check `Task.isCancelled` in catch clauses so a cancelled load never shows an error.
+- Home rows are fetched by `HomeView` itself, four at a time, and shown in order (a row appears once every row above it is done). Don't move loading into each lazy row: those tasks get cancelled offscreen and rows silently disappear.
 - Home rows come from `https://odysee.com/$/api/content/v2/get` (`data.<lang>.categories`), keys already camelCase.
 - `api.odysee.com` is Odysee's internal API (accounts, follows, views). Re-check behaviour against Odysee's own clients before relying on an endpoint.
 - Sign-in will use the OAuth device flow on `sso.odysee.com` with Troy's own client ID (not yet issued). Never borrow another client's ID, and never log tokens.

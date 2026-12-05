@@ -48,7 +48,8 @@ struct HomeView: View {
         let categories: [HomeCategory]
         do {
             categories = try await api.homeCategories()
-        } catch is CancellationError {
+        } catch where Task.isCancelled {
+            // URLSession reports cancellation as URLError.cancelled, not CancellationError.
             return
         } catch {
             self.error = error
@@ -56,6 +57,7 @@ struct HomeView: View {
         }
 
         var loaded: [String: [Claim]] = [:]
+        var finished: Set<String> = []
         var lastError: Error?
         await withTaskGroup(of: (String, Result<[Claim], Error>).self) { group in
             var pending = categories[...]
@@ -71,16 +73,18 @@ struct HomeView: View {
                 }
                 guard let (id, result) = await group.next() else { break }
                 running -= 1
+                finished.insert(id)
                 switch result {
                 case .success(let videos): loaded[id] = videos
                 case .failure(let error): lastError = error
                 }
-                shelves = categories.compactMap { category in
+                // Only show rows whose earlier rows are done, so a late row never pushes the others down mid-scroll.
+                shelves = categories.prefix { finished.contains($0.id) }.compactMap { category in
                     loaded[category.id].flatMap { $0.isEmpty ? nil : Shelf(category: category, videos: $0) }
                 }
             }
         }
-        if shelves.isEmpty, let lastError, !(lastError is CancellationError) {
+        if shelves.isEmpty, let lastError, !Task.isCancelled {
             error = lastError
         }
     }
