@@ -25,7 +25,7 @@ From the command line:
 xcodebuild -project Troy.xcodeproj -scheme Troy -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' test
 ```
 
-To run on a real Apple TV, set your own team under *Signing & Capabilities*, and change the bundle identifier if `io.github.scotcw.troy` is not yours.
+To run on a real Apple TV, set your own team under *Signing & Capabilities*, and change the bundle identifier if `app.troy-tv` is not yours.
 
 ## Privacy
 
