@@ -19,4 +19,4 @@ jobs:
         run: |
           xcodebuild -project Troy.xcodeproj -scheme Troy \
             -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
-            CODE_SIGNING_ALLOWED=NO test
+            -only-testing:TroyTests CODE_SIGNING_ALLOWED=NO test

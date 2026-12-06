@@ -7,6 +7,7 @@ struct PlayerView: View {
     @State private var error: Error?
     @State private var attempt = 0
     @State private var ready = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -46,7 +47,7 @@ struct PlayerView: View {
             self.player = player
             // A refused stream (e.g. HTTP 401 from Odysee's CDN) only shows up as the item failing; without this the screen stays black.
             let status = await item.settledStatus()
-            withAnimation { ready = status == .readyToPlay }
+            withAnimation(reduceMotion ? nil : .default) { ready = status == .readyToPlay }
             if status == .failed {
                 player.pause()
                 self.player = nil

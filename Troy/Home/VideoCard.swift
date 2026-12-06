@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VideoCard: View {
     let claim: Claim
+    @Environment(\.colorSchemeContrast) private var contrast
 
     static let width: CGFloat = 400
 
@@ -9,6 +10,7 @@ struct VideoCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Thumbnail(url: claim.thumbnailURL)
             .frame(width: Self.width, height: Self.width * 9 / 16)
+            .accessibilityHidden(true)
             .overlay(alignment: .bottomTrailing) {
                 if let duration = claim.duration {
                     Text(duration, format: .time(pattern: duration >= .seconds(3600) ? .hourMinuteSecond : .minuteSecond))
@@ -26,10 +28,18 @@ struct VideoCard: View {
                 .lineLimit(2, reservesSpace: true)
             Text(byline)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(contrast == .increased ? .primary : .secondary)
                 .lineLimit(1)
         }
         .frame(width: Self.width)
+        // One spoken description per card instead of four fragments and a bare "14:16".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenDescription)
+    }
+
+    private var spokenDescription: String {
+        let length = claim.duration.map { $0.formatted(.units(allowed: [.hours, .minutes], width: .wide)) }
+        return [claim.title, byline, length].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
     }
 
     /// "Channel · 3 days ago"
@@ -82,13 +92,25 @@ struct LiftButtonStyle: ButtonStyle {
     private struct Lifted: View {
         let configuration: Configuration
         @Environment(\.isFocused) private var isFocused
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            configuration.label
-                .scaleEffect(configuration.isPressed ? 1.02 : isFocused ? 1.08 : 1)
-                .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 20, y: 12)
-                .animation(.easeOut(duration: 0.15), value: isFocused)
-                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            if reduceMotion {
+                // No zoom: a still outline marks the focused card instead.
+                configuration.label
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(.white, lineWidth: isFocused ? 6 : 0)
+                            .padding(-12)
+                    }
+                    .opacity(configuration.isPressed ? 0.7 : 1)
+            } else {
+                configuration.label
+                    .scaleEffect(configuration.isPressed ? 1.02 : isFocused ? 1.08 : 1)
+                    .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 20, y: 12)
+                    .animation(.easeOut(duration: 0.15), value: isFocused)
+                    .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            }
         }
     }
 }

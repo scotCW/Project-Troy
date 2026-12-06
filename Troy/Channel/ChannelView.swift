@@ -17,7 +17,7 @@ struct ChannelView: View {
             LazyVStack(alignment: .leading, spacing: 50) {
                 HStack(spacing: 30) {
                     ChannelAvatar(url: channel.avatarURL, size: 140)
-                    Text(channel.title).font(.title2.bold())
+                    Text(channel.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 }
                 VideoGrid(videos: videos, playing: $playing)
                 if let error {
@@ -65,6 +65,8 @@ struct ChannelCard: View {
                 .multilineTextAlignment(.center)
         }
         .frame(width: 240)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(channel.title), channel")
     }
 }
 
@@ -76,6 +78,7 @@ struct ChannelAvatar: View {
         Thumbnail(url: url)
             .frame(width: size, height: size)
             .clipShape(.circle)
+            .accessibilityHidden(true)
     }
 }
 

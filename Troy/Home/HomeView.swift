@@ -26,6 +26,7 @@ struct HomeView: View {
                         Text(shelf.category.label)
                             .font(.title3.bold())
                             .padding(.horizontal, 80)
+                            .accessibilityAddTraits(.isHeader)
                         VideoShelf(videos: shelf.videos, playing: $playing, openChannel: .pushing(onto: $path))
                     }
                 }

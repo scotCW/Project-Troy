@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Troy.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A10000000000000000000062"
+               BuildableName = "TroyUITests.xctest"
+               BlueprintName = "TroyUITests"
+               ReferencedContainer = "container:Troy.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

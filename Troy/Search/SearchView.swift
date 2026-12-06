@@ -22,7 +22,7 @@ struct SearchView: View {
                             .focusSection()
                     }
                     if !channels.isEmpty {
-                        Text("Channels").font(.title3.bold()).padding(.horizontal, 80)
+                        Text("Channels").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 40) {
                                 ForEach(channels) { channel in
@@ -37,7 +37,7 @@ struct SearchView: View {
                     }
                     if !videos.isEmpty {
                         if !channels.isEmpty {
-                            Text("Videos").font(.title3.bold()).padding(.horizontal, 80)
+                            Text("Videos").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)
                         }
                         VideoGrid(videos: videos, playing: $playing, openChannel: .pushing(onto: $path))
                             .padding(.horizontal, 80)
