@@ -13,7 +13,7 @@ Please report security problems privately, not in a public issue:
 
 Include what you found, how to reproduce it, and which version of Troy (About shows it) and tvOS you used.
 
-You should get a reply within a week. Fixes ship in the next App Store update, and the report is credited in the advisory unless you'd rather not be named.
+Troy is maintained by one person in their spare time, so replies may take a while, but every report is read. Confirmed problems are fixed in a later App Store update, and you can be credited in the advisory if you'd like.
 
 ## What is in scope
 
