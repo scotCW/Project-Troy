@@ -39,10 +39,13 @@ Stack: SwiftUI, tvOS 17+, Swift 6, no third-party dependencies, no server of its
 
 - Real icon and Top Shelf artwork; App Store name "Troy TV", home-screen name "Troy".
 - Subtitle/description may say "for Odysee"; no Odysee name or logo in the icon, name or branding (Odysee ToS §6; trademark reg. 6771773). Ask Odysee in writing before using their name more prominently.
-- Privacy policy and "not affiliated with Odysee" notice in the app (Settings/About) and on the store page.
+- [x] "Not affiliated with Odysee" notice in the app (About) and in the store description.
+- Privacy policy hosted on the release account's site, linked from App Store Connect.
+- [x] Privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no collected data, UserDefaults (CA92.1).
 - TestFlight on a real Apple TV: "Open Troy", "Open Troy TV", App Store search for "Troy TV".
 - Trademark and domain checks listed in the project bootstrap notes.
-- User-generated content (App Store guideline 1.2): a Report action per video (a QR code for Odysee's own report page) and "Hide this channel", kept on the device.
+- [x] User-generated content (App Store guideline 1.2): Report (a QR code for Odysee's own report page) and Hide channel, in the card's long-press menu and the player's More (…) menu; hidden channels are kept on the device and restored from About.
+- [ ] Submit 0.1.0 (1) to App Review.
 - Some creators' streams are refused outside odysee.com (HTTP 401 for every video on, for example, Scott Manley's channel). Troy shows "This video isn't available"; consider marking or hiding these before playback if Odysee exposes a reliable signal.
 
 ## Odysee rules that shape the code

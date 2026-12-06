@@ -9,6 +9,8 @@ struct PlayerView: View {
     @State private var ready = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
+    @Environment(HiddenChannels.self) private var hidden
+    @State private var reporting = false
 
     var body: some View {
         ZStack {
@@ -20,7 +22,7 @@ struct PlayerView: View {
                 }
             } else {
                 if let player {
-                    PlayerController(player: player, claim: claim)
+                    PlayerController(player: player, claim: claim, menu: menu)
                         .ignoresSafeArea()
                 }
                 // Covers the player's black buffering screen until the first frames are ready.
@@ -33,6 +35,26 @@ struct PlayerView: View {
         }
         .task(id: attempt) { await load() }
         .onDisappear { player?.pause() }
+        .fullScreenCover(isPresented: $reporting) { ReportView(video: claim) }
+        .onChange(of: hidden.titles) {
+            // Hiding the channel from the report screen also leaves its video.
+            if let channel = claim.signingChannel, hidden.contains(channel.claimId) { dismiss() }
+        }
+    }
+
+    /// Report and Hide in the transport bar, where App Review (guideline 1.2) and viewers can see them,
+    /// not only in the long-press menu on a card.
+    private var menu: UIMenu {
+        var actions = [UIAction(title: "Report Video", image: UIImage(systemName: "flag")) { _ in
+            player?.pause()
+            reporting = true
+        }]
+        if let channel = claim.signingChannel {
+            actions.append(UIAction(title: "Hide \(channel.title)", image: UIImage(systemName: "eye.slash")) { _ in
+                hidden.hide(ChannelSummary(channel))
+            })
+        }
+        return UIMenu(title: "More", image: UIImage(systemName: "ellipsis.circle"), children: actions)
     }
 
     private func load() async {
@@ -92,10 +114,12 @@ private struct Loading: View {
 private struct PlayerController: UIViewControllerRepresentable {
     let player: AVPlayer
     let claim: Claim
+    let menu: UIMenu
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
+        controller.transportBarCustomMenuItems = [menu]
         player.currentItem?.externalMetadata = metadata
         return controller
     }

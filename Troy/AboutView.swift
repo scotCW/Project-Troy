@@ -1,4 +1,3 @@
-import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// The "unofficial" notice and privacy summary. The App Store requires both to be findable in the app.
@@ -20,6 +19,7 @@ struct AboutView: View {
                 section("Unofficial", "Troy is an independent app for watching videos on Odysee. It is not made, endorsed or supported by Odysee.")
                 section("Privacy", "Troy collects nothing: no accounts of its own, no analytics, no ads, no tracking. To show and play videos it connects only to Odysee's servers, which see your IP address and what you watch, as covered by Odysee's privacy policy.")
                 section("Content", "Videos are uploaded by Odysee's users. Troy hides videos marked mature and Shorts. Some creators' videos only play on odysee.com; Troy shows them as unavailable.")
+                Moderation()
                 SourceCode()
             }
             .frame(maxWidth: 1200, alignment: .leading)
@@ -31,7 +31,7 @@ struct AboutView: View {
         AboutSection(title: title, text: text)
     }
 
-    /// Apple TV has no browser, so the repository is a QR code to scan with a phone, with the address beside it.
+    /// The repository doubles as the contact point (App Store guideline 1.2 asks for published contact details).
     private struct SourceCode: View {
         static let address = "github.com/scotCW/Project-Troy"
         @FocusState private var focused: Bool
@@ -39,17 +39,10 @@ struct AboutView: View {
         var body: some View {
             HStack(alignment: .center, spacing: 40) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Source Code").font(.title3.bold())
-                    Text("Troy is open source and in the public domain. Scan the code with your phone, or visit \(Self.address).").font(.body)
+                    Text("Source Code and Contact").font(.title3.bold())
+                    Text("Troy is open source and in the public domain. To report a problem or get in touch, open an issue at \(Self.address)/issues, or scan the code with your phone.").font(.body)
                 }
-                if let code = Self.qrCode {
-                    Image(decorative: code, scale: 1)
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: 220, height: 220)
-                        .padding(16)
-                        .background(.white, in: .rect(cornerRadius: 12))
-                }
+                QRCode(url: URL(string: "https://\(Self.address)")!)
             }
             .padding(24)
             .background(Color.primary.opacity(focused ? 0.12 : 0), in: .rect(cornerRadius: 16))
@@ -57,13 +50,22 @@ struct AboutView: View {
             .focused($focused)
             .accessibilityElement(children: .combine)
         }
+    }
 
-        private static let qrCode: CGImage? = {
-            let filter = CIFilter.qrCodeGenerator()
-            filter.message = Data("https://\(address)".utf8)
-            guard let image = filter.outputImage else { return nil }
-            return CIContext().createCGImage(image, from: image.extent)
-        }()
+    /// How to report and hide, and the way back for hidden channels.
+    private struct Moderation: View {
+        @Environment(HiddenChannels.self) private var hidden
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 20) {
+                AboutSection(title: "Reporting and Hiding", text: "To report a video to Odysee or hide its channel, hold select on the video, or choose More (…) while it plays. Hidden channels are kept on this Apple TV only.")
+                if !hidden.titles.isEmpty {
+                    let count = hidden.titles.count
+                    Button(count == 1 ? "Show 1 Hidden Channel Again" : "Show \(count) Hidden Channels Again") { hidden.showAll() }
+                        .padding(.horizontal, 24)
+                }
+            }
+        }
     }
 
     /// Each section takes focus, so the remote can scroll the page and VoiceOver reads it a section at a time.

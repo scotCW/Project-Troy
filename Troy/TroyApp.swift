@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct TroyApp: App {
+    @State private var hidden = HiddenChannels()
+
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -12,6 +14,7 @@ struct TroyApp: App {
                 AboutView()
                     .tabItem { Label("About", systemImage: "info.circle") }
             }
+            .environment(hidden)
         }
     }
 }

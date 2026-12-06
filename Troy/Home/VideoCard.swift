@@ -54,11 +54,14 @@ struct VideoCard: View {
     }
 }
 
-/// A video that plays when selected. Holding select offers "Go to Channel" where `openChannel` is given.
+/// A video that plays when selected. Holding select offers "Go to Channel" (where `openChannel` is given),
+/// "Report Video" and "Hide Channel"; App Store guideline 1.2 requires the last two for user uploads.
 struct VideoButton: View {
     let video: Claim
     @Binding var playing: Claim?
     var openChannel: Binding<ChannelSummary?>?
+    @Environment(HiddenChannels.self) private var hidden
+    @State private var reporting = false
 
     var body: some View {
         Button { playing = video } label: { VideoCard(claim: video) }
@@ -69,7 +72,14 @@ struct VideoButton: View {
                         openChannel.wrappedValue = ChannelSummary(channel)
                     }
                 }
+                Button("Report Video", systemImage: "flag") { reporting = true }
+                if let channel = video.signingChannel {
+                    Button("Hide \(channel.title)", systemImage: "eye.slash") {
+                        hidden.hide(ChannelSummary(channel))
+                    }
+                }
             }
+            .fullScreenCover(isPresented: $reporting) { ReportView(video: video) }
     }
 }
 
@@ -78,12 +88,13 @@ struct VideoGrid: View {
     let videos: [Claim]
     @Binding var playing: Claim?
     var openChannel: Binding<ChannelSummary?>?
+    @Environment(HiddenChannels.self) private var hidden
 
     static let columns = Array(repeating: GridItem(.fixed(VideoCard.width), spacing: 40, alignment: .top), count: 4)
 
     var body: some View {
         LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 50) {
-            ForEach(videos) { VideoButton(video: $0, playing: $playing, openChannel: openChannel) }
+            ForEach(videos.filter(hidden.allows)) { VideoButton(video: $0, playing: $playing, openChannel: openChannel) }
         }
     }
 }

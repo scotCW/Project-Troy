@@ -9,6 +9,9 @@ struct SearchView: View {
     @State private var attempt = 0
     @State private var nothingFound = false
     @State private var path: [ChannelSummary] = []
+    @Environment(HiddenChannels.self) private var hidden
+
+    private var shownChannels: [Claim] { channels.filter { !hidden.contains($0.claimId) } }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -21,11 +24,11 @@ struct SearchView: View {
                             .frame(maxWidth: .infinity)
                             .focusSection()
                     }
-                    if !channels.isEmpty {
+                    if !shownChannels.isEmpty {
                         Text("Channels").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 40) {
-                                ForEach(channels) { channel in
+                                ForEach(shownChannels) { channel in
                                     NavigationLink(value: ChannelSummary(channel)) { ChannelCard(channel: ChannelSummary(channel)) }
                                         .buttonStyle(LiftButtonStyle())
                                 }
@@ -36,7 +39,7 @@ struct SearchView: View {
                         .scrollClipDisabled()
                     }
                     if !videos.isEmpty {
-                        if !channels.isEmpty {
+                        if !shownChannels.isEmpty {
                             Text("Videos").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)
                         }
                         VideoGrid(videos: videos, playing: $playing, openChannel: .pushing(onto: $path))

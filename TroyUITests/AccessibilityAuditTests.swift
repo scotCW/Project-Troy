@@ -46,6 +46,46 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit("About")
     }
 
+    /// The guideline 1.2 flow App Review will try: report a video from the player, hide its channel, undo.
+    /// (The same actions are in the long-press menu on every card, but the simulator can't long-press.)
+    func testReportAndHide() throws {
+        remote.press(.down)
+        let card = app.buttons.matching(NSPredicate(format: "hasFocus == true AND label CONTAINS ', '")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "No video card took focus")
+        remote.press(.select)
+
+        let more = app.cells["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 30), "Player controls never appeared")
+        remote.press(.up)
+        XCTAssertTrue(more.hasFocus)
+        remote.press(.select)
+        let report = app.descendants(matching: .any)["Report Video"]
+        XCTAssertTrue(report.waitForExistence(timeout: 10), "More menu never opened")
+        remote.press(.select)
+
+        XCTAssertTrue(app.staticTexts["Report Video"].waitForExistence(timeout: 10), "Report screen never appeared")
+        try audit("Report")
+
+        // The report screen opens on its Hide button; hiding also leaves the player.
+        let hide = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hide '")).firstMatch
+        XCTAssertTrue(hide.hasFocus)
+        let channel = String(hide.label.dropFirst("Hide ".count))
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["About"].waitForExistence(timeout: 10))
+        let fromChannel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", \(channel),"))
+        wait(for: [expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: fromChannel)], timeout: 10)
+
+        remote.press(.menu)
+        remote.press(.right)
+        remote.press(.right)
+        let showAgain = app.buttons["Show 1 Hidden Channel Again"]
+        XCTAssertTrue(showAgain.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !showAgain.hasFocus { remote.press(.down) }
+        XCTAssertTrue(showAgain.hasFocus, "Couldn't reach the Show Again button")
+        remote.press(.select)
+        XCTAssertTrue(showAgain.waitForNonExistence(timeout: 10))
+    }
+
     private func audit(_ screen: String) throws {
         // Dynamic Type doesn't exist on tvOS; everything else is checked.
         try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType)) { issue in

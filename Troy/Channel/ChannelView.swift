@@ -8,10 +8,25 @@ struct ChannelView: View {
     @State private var hasMore = true
     @State private var error: Error?
     @State private var playing: Claim?
+    @Environment(HiddenChannels.self) private var hidden
 
     private static let pageSize = 24
 
     var body: some View {
+        if hidden.contains(channel.id) {
+            ContentUnavailableView {
+                Label("Channel Hidden", systemImage: "eye.slash")
+            } description: {
+                Text("You hid \(channel.title). Its videos won't appear in Troy.")
+            } actions: {
+                Button("Show This Channel Again") { hidden.show(channel.id) }
+            }
+        } else {
+            videoList
+        }
+    }
+
+    private var videoList: some View {
         ScrollView {
             // Lazy, so the loading spinner at the end only appears (and fetches) once scrolled to.
             LazyVStack(alignment: .leading, spacing: 50) {

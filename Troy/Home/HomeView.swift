@@ -7,6 +7,7 @@ struct HomeView: View {
     @State private var playing: Claim?
     @State private var attempt = 0
     @State private var path: [ChannelSummary] = []
+    @Environment(HiddenChannels.self) private var hidden
 
     struct Shelf: Identifiable {
         let category: HomeCategory
@@ -22,12 +23,15 @@ struct HomeView: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 48) {
                 ForEach(shelves) { shelf in
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text(shelf.category.label)
-                            .font(.title3.bold())
-                            .padding(.horizontal, 80)
-                            .accessibilityAddTraits(.isHeader)
-                        VideoShelf(videos: shelf.videos, playing: $playing, openChannel: .pushing(onto: $path))
+                    let videos = shelf.videos.filter(hidden.allows)
+                    if !videos.isEmpty {
+                        VStack(alignment: .leading, spacing: 20) {
+                            Text(shelf.category.label)
+                                .font(.title3.bold())
+                                .padding(.horizontal, 80)
+                                .accessibilityAddTraits(.isHeader)
+                            VideoShelf(videos: videos, playing: $playing, openChannel: .pushing(onto: $path))
+                        }
                     }
                 }
             }

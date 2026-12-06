@@ -17,7 +17,7 @@ Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `
 xcodebuild -project Troy.xcodeproj -scheme Troy -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' test
 ```
 
-`TroyUITests` runs Apple's accessibility audit on Home, Search, a channel page and About. It needs the network, so CI runs `-only-testing:TroyTests`; run the audit locally before changing views. On tvOS the audit catches missing labels but not low contrast (a planted 0.12-grey-on-black text passed), so check contrast by eye. To type into the search field, move focus down onto the inline keyboard first; pressing select there types the focused key.
+`TroyUITests` runs Apple's accessibility audit on Home, Search, a channel page, About and the Report screen. It needs the network, so CI runs `-only-testing:TroyTests`; run the audit locally before changing views. On tvOS the audit catches missing labels but not low contrast (a planted 0.12-grey-on-black text passed), so check contrast by eye. To type into the search field, move focus down onto the inline keyboard first; pressing select there types the focused key. The simulator (and `XCUIRemote`) can't long-press, so card context menus can't be tested there; Report and Hide are also in the player's More (…) menu, which the audit test uses (press up from the scrubber to reach it).
 
 Without a tvOS simulator runtime, a quick type check:
 
