@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Security vulnerability
+    url: https://github.com/scotCW/Project-Troy/security/advisories/new
+    about: Report security problems privately here, not in a public issue.
   - name: Odysee help
     url: https://help.odysee.tv/
     about: Account, channel or content problems on Odysee itself. Troy is unofficial and can't fix these.
