@@ -15,8 +15,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Some macos-26 runners start without a tvOS simulator runtime (only the
+      # "Any tvOS Simulator Device" placeholder), so the test step can't find a device.
+      # Wait briefly for one, download it if it never appears, then make our own device.
+      - name: Set up a tvOS simulator
+        run: |
+          set -euo pipefail
+          has_runtime() { xcrun simctl list runtimes available | grep -q '^tvOS'; }
+          for _ in $(seq 1 12); do has_runtime && break; sleep 5; done
+          if ! has_runtime; then
+            echo "No tvOS simulator runtime on this runner; downloading one."
+            xcodebuild -downloadPlatform tvOS
+          fi
+          runtime=$(xcrun simctl list runtimes available | grep '^tvOS' | tail -1 | awk '{print $NF}')
+          udid=$(xcrun simctl create "Troy CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$runtime")
+          echo "Using $runtime, device $udid"
+          echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
       - name: Test
         run: |
           xcodebuild -project Troy.xcodeproj -scheme Troy \
-            -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
+            -destination "platform=tvOS Simulator,id=$SIMULATOR_ID" \
             -only-testing:TroyTests CODE_SIGNING_ALLOWED=NO test
