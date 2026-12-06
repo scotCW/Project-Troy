@@ -37,6 +37,10 @@ Change the bundle identifier too if `app.Troy-TV` is not yours. Choosing a team 
 
 Troy has no server and no analytics. It talks directly to Odysee's public services.
 
+## Contributing
+
+Contributions are welcome, including ones written with AI coding assistants. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
 ## Licence
 
 Troy's code is released into the public domain under [the Unlicense](LICENSE). This covers Troy's own code only, not Odysee's name, services or content.
