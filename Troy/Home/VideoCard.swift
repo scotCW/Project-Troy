@@ -33,19 +33,24 @@ struct VideoCard: View {
         }
         .frame(width: Self.width)
         // One spoken description per card instead of four fragments and a bare "14:16".
+        // The date cluttered it, so VoiceOver offers it only under "More Content".
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenDescription)
+        .accessibilityCustomContent(AccessibilityCustomContentKey("Released"), age.map { Text($0) })
     }
 
     private var spokenDescription: String {
         let length = claim.duration.map { $0.formatted(.units(allowed: [.hours, .minutes], width: .wide)) }
-        return [claim.title, byline, length].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+        return [claim.title, claim.signingChannel?.title, length].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+    }
+
+    private var age: String? {
+        claim.releaseDate.map { $0.formatted(.relative(presentation: .named)) }
     }
 
     /// "Channel · 3 days ago"
     private var byline: String {
-        let age = claim.releaseDate.map { $0.formatted(.relative(presentation: .named)) }
-        return [claim.signingChannel?.title, age].compactMap(\.self).joined(separator: " · ")
+        [claim.signingChannel?.title, age].compactMap(\.self).joined(separator: " · ")
     }
 }
 
