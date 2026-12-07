@@ -86,6 +86,7 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 ## Release order
 
 - **0.2.0** (optional, ships without Odysee): milestones 3, 4 and 5.
+- **0.2.1**: milestone 4's Record Watch History switch and Erase All Data.
 - **1.0.0**: milestone 6 (sign-in and following), plus 7 if Odysee allows it, and 8. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
 
 ## Odysee rules that shape the code
