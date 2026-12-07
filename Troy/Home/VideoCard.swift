@@ -3,6 +3,7 @@ import SwiftUI
 struct VideoCard: View {
     let claim: Claim
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(WatchHistory.self) private var history
 
     static let width: CGFloat = 400
 
@@ -11,6 +12,20 @@ struct VideoCard: View {
             Thumbnail(url: claim.thumbnailURL)
             .frame(width: Self.width, height: Self.width * 9 / 16)
             .accessibilityHidden(true)
+            .overlay(alignment: .topTrailing) {
+                if entry?.watched == true {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.black, .white)
+                        .padding(10)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let entry, entry.position > 0 {
+                    ProgressBar(progress: entry.progress).padding(.horizontal, 10).padding(.bottom, 4)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if let duration = claim.duration {
                     Text(duration, format: .time(pattern: duration >= .seconds(3600) ? .hourMinuteSecond : .minuteSecond))
@@ -20,6 +35,7 @@ struct VideoCard: View {
                         .background(.black.opacity(0.7), in: .rect(cornerRadius: 6))
                         .foregroundStyle(.white)
                         .padding(10)
+                        .padding(.bottom, entry.map { $0.position > 0 } == true ? 10 : 0)
                 }
             }
 
@@ -39,9 +55,21 @@ struct VideoCard: View {
         .accessibilityCustomContent(AccessibilityCustomContentKey("Released"), age.map { Text($0) })
     }
 
+    private var entry: WatchHistory.Entry? { history.entry(for: claim.claimId) }
+
     private var spokenDescription: String {
         let length = claim.duration.map { $0.formatted(.units(allowed: [.hours, .minutes], width: .wide)) }
-        return [claim.title, claim.signingChannel?.title, length].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+        return [claim.title, claim.signingChannel?.title, length, progress].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
+    }
+
+    /// "12 minutes left", or "watched".
+    private var progress: String? {
+        guard let entry else { return nil }
+        if entry.position > 0 {
+            let left = Duration.seconds(max(Int(entry.remaining), 60)).formatted(.units(allowed: [.hours, .minutes], width: .wide))
+            return "\(left) left"
+        }
+        return entry.watched ? "watched" : nil
     }
 
     private var age: String? {
@@ -54,23 +82,28 @@ struct VideoCard: View {
     }
 }
 
-/// A video that plays when selected. Holding select offers "Go to Channel" (where `openChannel` is given),
+/// A video that opens its detail screen when selected. Holding select offers "Go to Channel" (where `showsChannelLink`),
 /// "Report Video" and "Hide Channel"; App Store guideline 1.2 requires the last two for user uploads.
 struct VideoButton: View {
     let video: Claim
-    @Binding var playing: Claim?
-    var openChannel: Binding<ChannelSummary?>?
+    var showsChannelLink = true
+    /// For Continue Watching: takes the video off that row.
+    var remove: ((Claim) -> Void)?
     @Environment(HiddenChannels.self) private var hidden
+    @Environment(\.navigate) private var navigate
     @State private var reporting = false
 
     var body: some View {
-        Button { playing = video } label: { VideoCard(claim: video) }
+        Button { navigate?(.video(video)) } label: { VideoCard(claim: video) }
             .buttonStyle(LiftButtonStyle())
             .contextMenu {
-                if let openChannel, let channel = video.signingChannel {
+                if showsChannelLink, let channel = video.signingChannel {
                     Button("Go to \(channel.title)", systemImage: "person.crop.circle") {
-                        openChannel.wrappedValue = ChannelSummary(channel)
+                        navigate?(.channel(ChannelSummary(channel)))
                     }
+                }
+                if let remove {
+                    Button("Remove from Continue Watching", systemImage: "minus.circle") { remove(video) }
                 }
                 Button("Report Video", systemImage: "flag") { reporting = true }
                 if let channel = video.signingChannel {
@@ -86,15 +119,14 @@ struct VideoButton: View {
 /// Four cards across, lined up with the row titles. An adaptive grid centred itself and left a ragged left edge.
 struct VideoGrid: View {
     let videos: [Claim]
-    @Binding var playing: Claim?
-    var openChannel: Binding<ChannelSummary?>?
+    var showsChannelLink = true
     @Environment(HiddenChannels.self) private var hidden
 
     static let columns = Array(repeating: GridItem(.fixed(VideoCard.width), spacing: 40, alignment: .top), count: 4)
 
     var body: some View {
         LazyVGrid(columns: Self.columns, alignment: .leading, spacing: 50) {
-            ForEach(videos.filter(hidden.allows)) { VideoButton(video: $0, playing: $playing, openChannel: openChannel) }
+            ForEach(videos.filter(hidden.allows)) { VideoButton(video: $0, showsChannelLink: showsChannelLink) }
         }
     }
 }

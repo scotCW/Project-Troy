@@ -10,6 +10,8 @@ final class AccessibilityAuditTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = true
         app = XCUIApplication()
+        // Tests play videos nobody is watching: keep them quiet.
+        app.launchArguments += ["-TroyMuted", "YES", "-TroyResetForTests", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons.element(boundBy: 3).waitForExistence(timeout: 30), "Home never loaded")
     }
@@ -20,7 +22,7 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     func testSearchAndChannel() throws {
-        remote.press(.right)
+        goToTab("Search")
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         // Typing only reaches the field once focus is on the inline keyboard below it.
@@ -30,8 +32,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(channel.waitForExistence(timeout: 30), "Channel result never appeared")
         try audit("Search results")
 
-        remote.press(.down)
-        remote.press(.down)
+        for _ in 0..<4 where !channel.hasFocus { remote.press(.down) }
+        XCTAssertTrue(channel.hasFocus, "Couldn't reach the channel result")
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Scott Manley"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Scott Manley'")).element(boundBy: 2).waitForExistence(timeout: 30))
@@ -39,9 +41,8 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     func testAbout() throws {
-        remote.press(.right)
-        remote.press(.right)
-        XCTAssertTrue(app.staticTexts["Version 0.1.0 (1)"].waitForExistence(timeout: 10))
+        goToTab("About")
+        XCTAssertTrue(app.staticTexts["Version 0.2.0 (2)"].waitForExistence(timeout: 10))
         remote.press(.down)
         try audit("About")
     }
@@ -49,10 +50,9 @@ final class AccessibilityAuditTests: XCTestCase {
     /// The guideline 1.2 flow App Review will try: report a video from the player, hide its channel, undo.
     /// (The same actions are in the long-press menu on every card, but the simulator can't long-press.)
     func testReportAndHide() throws {
-        remote.press(.down)
-        let card = app.buttons.matching(NSPredicate(format: "hasFocus == true AND label CONTAINS ', '")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10), "No video card took focus")
-        remote.press(.select)
+        try openFirstVideo()
+        try audit("Video detail")
+        remote.press(.select)  // Play (or Resume) has focus
 
         let more = app.cells["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 30), "Player controls never appeared")
@@ -63,10 +63,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(report.waitForExistence(timeout: 10), "More menu never opened")
         remote.press(.select)
 
-        XCTAssertTrue(app.staticTexts["Report Video"].waitForExistence(timeout: 10), "Report screen never appeared")
+        let reportText = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scan the code with your phone to report'")).firstMatch
+        XCTAssertTrue(reportText.waitForExistence(timeout: 10), "Report screen never appeared")
         try audit("Report")
 
-        // The report screen opens on its Hide button; hiding also leaves the player.
+        // The report screen opens on its Hide button; hiding also leaves the player and the video's detail screen.
         let hide = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hide '")).firstMatch
         XCTAssertTrue(hide.hasFocus)
         let channel = String(hide.label.dropFirst("Hide ".count))
@@ -75,15 +76,140 @@ final class AccessibilityAuditTests: XCTestCase {
         let fromChannel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", \(channel),"))
         wait(for: [expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: fromChannel)], timeout: 10)
 
-        remote.press(.menu)
-        remote.press(.right)
-        remote.press(.right)
-        let showAgain = app.buttons["Show 1 Hidden Channel Again"]
+        goToTab("Settings")
+        // Settings lists each hidden channel.
+        let showAgain = app.buttons["Show \(channel)"]
         XCTAssertTrue(showAgain.waitForExistence(timeout: 10))
-        for _ in 0..<6 where !showAgain.hasFocus { remote.press(.down) }
-        XCTAssertTrue(showAgain.hasFocus, "Couldn't reach the Show Again button")
+        for _ in 0..<30 where !showAgain.hasFocus { remote.press(.down) }
+        XCTAssertTrue(showAgain.hasFocus, "Couldn't reach the Show button in Settings")
+        try audit("Settings with a hidden channel")
         remote.press(.select)
         XCTAssertTrue(showAgain.waitForNonExistence(timeout: 10))
+    }
+
+    /// Watch 40 seconds, leave, and the video offers Resume and shows up in Continue Watching; Settings clears it again.
+    func testResume() throws {
+        try openFirstVideo()
+        remote.press(.select)
+        XCTAssertTrue(app.cells["More"].waitForExistence(timeout: 30), "Player never started")
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "watching")], timeout: 40)
+
+        let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume from'")).firstMatch
+        // The detail screen updates underneath the player, so wait for focus, not existence.
+        // The first Menu press may only hide the player's controls.
+        for _ in 0..<3 where !resume.hasFocus {
+            remote.press(.menu)
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "closing")], timeout: 3)
+        }
+        XCTAssertTrue(resume.hasFocus, "Resume button doesn't have focus after leaving the player")
+        XCTAssertTrue(app.buttons["Start Over"].exists)
+
+        remote.press(.menu)
+        // The new row is above the one the video came from: move up to it.
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
+        remote.press(.up)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 10), "No Continue Watching row")
+        try audit("Continue Watching")
+        let leftLabel = app.buttons.matching(NSPredicate(format: "label CONTAINS ' left'")).firstMatch
+        XCTAssertTrue(leftLabel.exists, "Card doesn't say how much is left")
+
+        goToTab("Settings")
+        let clear = app.buttons["Clear Watch History"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10))
+        for _ in 0..<30 where !clear.hasFocus { remote.press(.down) }
+        XCTAssertTrue(clear.hasFocus, "Couldn't reach Clear Watch History")
+        try audit("Settings with history")
+        remote.press(.select)
+        let confirm = app.alerts.buttons["Clear Watch History"].exists ? app.alerts.buttons["Clear Watch History"] : app.buttons.matching(NSPredicate(format: "label == 'Clear Watch History'")).element(boundBy: 1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
+        for _ in 0..<3 where !confirm.hasFocus { remote.press(.up) }
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["Clear Watch History"].waitForNonExistence(timeout: 10), "History wasn't cleared")
+    }
+
+    /// Settings → Home Screen: turn a row off (Home drops it), move it to the top, turn everything off, then reset.
+    func testHomeLayout() throws {
+        goToTab("Settings")
+        let rowButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', on' OR label ENDSWITH ', off'"))
+        XCTAssertTrue(rowButtons.element(boundBy: 2).waitForExistence(timeout: 10), "No Home rows in Settings")
+        // The second row: the first category after Continue Watching.
+        let row = rowButtons.element(boundBy: 1)
+        let name = String(row.label.dropLast(", on".count))
+        for _ in 0..<6 where !row.hasFocus { remote.press(.down) }
+        XCTAssertTrue(row.hasFocus, "Couldn't reach the \(name) row")
+        try audit("Settings, Home Screen")
+
+        choose("Turn Off")
+        XCTAssertTrue(app.buttons["\(name), off"].waitForExistence(timeout: 5), "\(name) wasn't turned off")
+
+        goToTab("Home")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label != %@", name)).firstMatch.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts[name].exists, "Home still shows \(name)")
+
+        goToTab("Settings")
+        let offRow = app.buttons["\(name), off"]
+        for _ in 0..<6 where !offRow.hasFocus { remote.press(.down) }
+        choose("Move to Top")
+        XCTAssertTrue(rowButtons.element(boundBy: 0).label.hasPrefix(name), "\(name) didn't move to the top")
+
+        let allOff = app.buttons["Turn All Off"]
+        let reset = app.buttons["Reset"]
+        let layoutButtons = app.buttons.matching(NSPredicate(format: "hasFocus == true AND label IN {'Turn All Off', 'Turn All On', 'Reset'}")).firstMatch
+        // Moving down from the rows lands on whichever of the three buttons sits below.
+        for _ in 0..<30 where !layoutButtons.exists { remote.press(.down) }
+        for _ in 0..<3 where !allOff.hasFocus { remote.press(.left) }
+        XCTAssertTrue(allOff.hasFocus, "Couldn't reach Turn All Off")
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["Continue Watching, off"].waitForExistence(timeout: 5), "Turn All Off didn't")
+
+        goToTab("Home")
+        XCTAssertTrue(app.staticTexts["Home Is Empty"].waitForExistence(timeout: 10), "Home isn't empty with every row off")
+        try audit("Home, every row off")
+
+        goToTab("Settings")
+        for _ in 0..<30 where !layoutButtons.exists { remote.press(.down) }
+        for _ in 0..<3 where !reset.hasFocus { remote.press(.right) }
+        XCTAssertTrue(reset.hasFocus, "Couldn't reach Reset")
+        choose("Reset Home")
+        XCTAssertTrue(app.buttons["\(name), on"].waitForExistence(timeout: 5))
+        XCTAssertTrue(rowButtons.element(boundBy: 0).label.hasPrefix("Continue Watching"), "Reset didn't restore the order")
+    }
+
+    /// Opens the focused button's menu and selects one of its choices.
+    private func choose(_ choice: String) {
+        remote.press(.select)
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", choice)).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(choice) in the menu")
+        // Menus stack their choices; an alert with a message puts them side by side.
+        for direction in [XCUIRemote.Button.down, .up, .right, .left] {
+            for _ in 0..<6 where !button.hasFocus { remote.press(direction) }
+        }
+        XCTAssertTrue(button.hasFocus, "Couldn't reach \(choice)")
+        remote.press(.select)
+        _ = button.waitForNonExistence(timeout: 5)
+    }
+
+    /// Moves focus up to the tab bar (Menu, but only while it doesn't have focus: Menu there leaves the app) and onto a tab.
+    private func goToTab(_ name: String) {
+        let tabs = app.tabBars.buttons
+        let focusedTab = tabs.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        for _ in 0..<4 where !focusedTab.exists {
+            remote.press(.menu)
+            _ = focusedTab.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(focusedTab.exists, "Couldn't reach the tab bar")
+        for _ in 0..<3 { remote.press(.left) }
+        for _ in 0..<4 where !tabs[name].hasFocus { remote.press(.right) }
+        XCTAssertTrue(tabs[name].hasFocus, "Couldn't reach the \(name) tab")
+    }
+
+    /// Selects the first Home card and waits for its detail screen.
+    private func openFirstVideo() throws {
+        remote.press(.down)
+        let card = app.buttons.matching(NSPredicate(format: "hasFocus == true AND label CONTAINS ', '")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "No video card took focus")
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["Report Video"].waitForExistence(timeout: 10), "Video detail never appeared")
     }
 
     private func audit(_ screen: String) throws {

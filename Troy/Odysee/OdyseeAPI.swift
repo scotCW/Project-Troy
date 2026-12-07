@@ -51,10 +51,14 @@ struct OdyseeAPI {
             params["limit_claims_per_channel"] = limit
         }
         if let days = category.daysOfContent {
-            let since = Int(Date.now.timeIntervalSince1970) - days * 86_400
-            params["release_time"] = ">\(since)"
+            params["release_time"] = ">\(Self.releasedSince(days: days))"
         }
         return try await claimSearch(params)
+    }
+
+    /// The Unix time `days` ago. Clamped, so a strange value in Odysee's home config can't overflow and crash.
+    static func releasedSince(days: Int, now: Date = .now) -> Int {
+        Int(now.timeIntervalSince1970) - min(max(days, 0), 36_500) * 86_400
     }
 
     /// The newest videos from one channel.
@@ -97,20 +101,26 @@ struct OdyseeAPI {
     /// Claim IDs from Odysee's search engine, best match first.
     private func lighthouse(_ text: String, size: Int, _ filters: [URLQueryItem]) async throws -> [String] {
         struct Hit: Decodable { let claimId: String }
-        var components = URLComponents(url: Self.searchURL, resolvingAgainstBaseURL: false)!
+        do {
+            let hits: [Hit] = try await get(Self.lighthouseURL(text, size: size, filters))
+            return hits.map(\.claimId)
+        } catch APIError.badResponse(400) {
+            // The search engine rejects queries it can't use (fewer than 3 letters, only symbols): no results, not an error.
+            return []
+        }
+    }
+
+    static func lighthouseURL(_ text: String, size: Int, _ filters: [URLQueryItem]) -> URL {
+        var components = URLComponents(url: searchURL, resolvingAgainstBaseURL: false)!
         components.queryItems = [
             .init(name: "s", value: text),
             .init(name: "size", value: String(size)),
             .init(name: "from", value: "0"),
             .init(name: "nsfw", value: "false"),
         ] + filters
-        do {
-            let hits: [Hit] = try await get(components.url!)
-            return hits.map(\.claimId)
-        } catch APIError.badResponse(400) {
-            // The search engine rejects queries it can't use (fewer than 3 letters, only symbols): no results, not an error.
-            return []
-        }
+        // URLComponents leaves `+` alone, and servers read it as a space: "c++" would arrive as "c  ".
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url!
     }
 
     /// claim_search drops anything Odysee filters; keep the search engine's ranking for the rest.

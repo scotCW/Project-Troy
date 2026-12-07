@@ -7,7 +7,6 @@ struct ChannelView: View {
     @State private var pagesLoaded = 0
     @State private var hasMore = true
     @State private var error: Error?
-    @State private var playing: Claim?
     @Environment(HiddenChannels.self) private var hidden
 
     private static let pageSize = 24
@@ -34,7 +33,7 @@ struct ChannelView: View {
                     ChannelAvatar(url: channel.avatarURL, size: 140)
                     Text(channel.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 }
-                VideoGrid(videos: videos, playing: $playing)
+                VideoGrid(videos: videos, showsChannelLink: false)
                 if let error {
                     ProblemView(error: error) { self.error = nil }
                 } else if hasMore {
@@ -49,7 +48,6 @@ struct ChannelView: View {
             .padding(.horizontal, 80)
             .padding(.vertical, 40)
         }
-        .fullScreenCover(item: $playing) { PlayerView(claim: $0) }
     }
 
     private func loadMore() async {
@@ -94,12 +92,5 @@ struct ChannelAvatar: View {
             .frame(width: size, height: size)
             .clipShape(.circle)
             .accessibilityHidden(true)
-    }
-}
-
-extension Binding where Value == ChannelSummary? {
-    /// Opening a channel pushes it onto a navigation path; reading always gives nil.
-    static func pushing(onto path: Binding<[ChannelSummary]>) -> Binding<ChannelSummary?> {
-        Binding(get: { nil }, set: { if let channel = $0 { path.wrappedValue.append(channel) } })
     }
 }

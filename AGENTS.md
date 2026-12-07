@@ -6,7 +6,9 @@ Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `
 
 - `Troy.xcodeproj`: hand-maintained, uses file-system synchronized groups (objectVersion 77), so new files under `Troy/` and `TroyTests/` are picked up without editing the project.
 - `Troy/Odysee/`: the only code that talks to Odysee (`OdyseeAPI`) and the decoded models.
-- `Troy/Home`, `Troy/Search`, `Troy/Player`: screens.
+- `Troy/Home`, `Troy/Search`, `Troy/Channel`, `Troy/Video`, `Troy/Player`: screens. Home and Search each have a NavigationStack of `Route`s; cards open screens through the `navigate` environment action, not their own covers.
+- `WatchHistory`, `HiddenChannels` and `HomeLayout`: the only stored data, in UserDefaults (keys `watchHistory`, `hiddenChannels`, `homeLayout`; tvOS has no lasting file storage). Keep history small; it drops descriptions and caps at 200 videos.
+- `HomeLayout`: the order of Home's rows and which are off. Troy's own rows (Continue Watching; later Following) have `troy.` ids; the rest are Odysee's category ids, merged in whenever the categories load.
 - `TroyTests/`: Swift Testing; decoding fixtures are trimmed real responses.
 - `Config/Signing.xcconfig`: the project's base config. It includes the git-ignored `Config/Local.xcconfig` for `DEVELOPMENT_TEAM`; never commit a Team ID to the project file.
 - Project object IDs follow `A1000000000000000000xxxx`; check an ID is unused before adding one, or Xcode reports the project as damaged.
@@ -17,7 +19,9 @@ Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `
 xcodebuild -project Troy.xcodeproj -scheme Troy -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' test
 ```
 
-`TroyUITests` runs Apple's accessibility audit on Home, Search, a channel page, About and the Report screen. It needs the network, so CI runs `-only-testing:TroyTests`; run the audit locally before changing views. On tvOS the audit catches missing labels but not low contrast (a planted 0.12-grey-on-black text passed), so check contrast by eye. To type into the search field, move focus down onto the inline keyboard first; pressing select there types the focused key. The simulator (and `XCUIRemote`) can't long-press, so card context menus can't be tested there; Report and Hide are also in the player's More (…) menu, which the audit test uses (press up from the scrubber to reach it).
+`TroyUITests` runs Apple's accessibility audit on Home, Search, a channel page, a video's detail screen, Continue Watching, Settings, About and the Report screen. It needs the network, so CI runs `-only-testing:TroyTests`; run the audit locally before changing views. On tvOS the audit catches missing labels but not low contrast (a planted 0.12-grey-on-black text passed), so check contrast by eye. To type into the search field, move focus down onto the inline keyboard first; pressing select there types the focused key. The simulator (and `XCUIRemote`) can't long-press, so card context menus can't be tested there; Report and Hide are also in the player's More (…) menu, which the audit test uses (press up from the scrubber to reach it). The detail screen stays in the accessibility tree under the player and updates as history saves, so wait for focus, not existence, after closing the player.
+
+The UI tests launch with `-TroyMuted YES` (the player is muted) and `-TroyResetForTests YES` (`TroyApp` clears the stored keys before creating the stores), so no test inherits another's state. Use `goToTab(_:)` to change tabs: Menu while the tab bar has focus leaves the app. Use `choose(_:)` for dialog buttons: a confirmation dialog with a message lays its buttons out side by side, not stacked.
 
 Without a tvOS simulator runtime, a quick type check:
 
@@ -35,7 +39,7 @@ xcrun --sdk appletvsimulator swiftc -typecheck -swift-version 6 -default-isolati
 - A refused stream reaches AVPlayer as `URLError.userAuthenticationRequired` (-1013) within a second. Watch `AVPlayerItem.status` with classic KVO (`settledStatus()`); Combine's `publisher(for: \.status).values` never delivered the failure on tvOS 26.2.
 - Thumbnails go through `Thumbnail`, not `AsyncImage`: AsyncImage never retries, and on a real Apple TV whole rows stayed blank.
 - A cancelled URLSession request throws `URLError.cancelled`, not `CancellationError`; check `Task.isCancelled` in catch clauses so a cancelled load never shows an error.
-- Home rows are fetched by `HomeView` itself, four at a time, and shown in order (a row appears once every row above it is done). Don't move loading into each lazy row: those tasks get cancelled offscreen and rows silently disappear.
+- Home rows are fetched by `HomeView` itself, only the ones `HomeLayout` has on, four at a time, and shown in order (a row appears once every row above it is done). Don't move loading into each lazy row: those tasks get cancelled offscreen and rows silently disappear.
 - Home rows come from `https://odysee.com/$/api/content/v2/get` (`data.<lang>.categories`), keys already camelCase.
 - `api.odysee.com` is Odysee's internal API (accounts, follows, views). Re-check behaviour against Odysee's own clients before relying on an endpoint.
 - Sign-in will use the OAuth device flow on `sso.odysee.com` with Troy's own client ID (not yet issued). Never borrow another client's ID, and never log tokens.

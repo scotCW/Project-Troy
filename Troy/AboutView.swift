@@ -17,9 +17,9 @@ struct AboutView: View {
                     Text(version).foregroundStyle(.secondary)
                 }
                 section("Unofficial", "Troy is an independent app for watching videos on Odysee. It is not made, endorsed or supported by Odysee.")
-                section("Privacy", "Troy collects nothing: no accounts of its own, no analytics, no ads, no tracking. To show and play videos it connects only to Odysee's servers, which see your IP address and what you watch, as covered by Odysee's privacy policy.")
+                section("Privacy", "Troy collects nothing: no accounts of its own, no analytics, no ads, no tracking. To show and play videos it connects only to Odysee's servers, which see your IP address and what you watch, as covered by Odysee's privacy policy. Your watch history and hidden channels stay on this Apple TV, and Settings clears them.")
                 section("Content", "Videos are uploaded by Odysee's users. Troy hides videos marked mature and Shorts. Some creators' videos only play on odysee.com; Troy shows them as unavailable.")
-                Moderation()
+                section("Reporting and Hiding", "To report a video to Odysee or hide its channel, open the video, hold select on it in a list, or choose More (…) while it plays. Hidden channels are kept on this Apple TV only; Settings shows them again.")
                 SourceCode()
             }
             .frame(maxWidth: 1200, alignment: .leading)
@@ -28,7 +28,7 @@ struct AboutView: View {
     }
 
     private func section(_ title: String, _ text: String) -> some View {
-        AboutSection(title: title, text: text)
+        InfoSection(title: title, text: text)
     }
 
     /// The repository doubles as the contact point (App Store guideline 1.2 asks for published contact details).
@@ -52,38 +52,4 @@ struct AboutView: View {
         }
     }
 
-    /// How to report and hide, and the way back for hidden channels.
-    private struct Moderation: View {
-        @Environment(HiddenChannels.self) private var hidden
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 20) {
-                AboutSection(title: "Reporting and Hiding", text: "To report a video to Odysee or hide its channel, hold select on the video, or choose More (…) while it plays. Hidden channels are kept on this Apple TV only.")
-                if !hidden.titles.isEmpty {
-                    let count = hidden.titles.count
-                    Button(count == 1 ? "Show 1 Hidden Channel Again" : "Show \(count) Hidden Channels Again") { hidden.showAll() }
-                        .padding(.horizontal, 24)
-                }
-            }
-        }
-    }
-
-    /// Each section takes focus, so the remote can scroll the page and VoiceOver reads it a section at a time.
-    private struct AboutSection: View {
-        let title: String
-        let text: String
-        @FocusState private var focused: Bool
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(title).font(.title3.bold())
-                Text(text).font(.body)
-            }
-            .padding(24)
-            .background(Color.primary.opacity(focused ? 0.12 : 0), in: .rect(cornerRadius: 16))
-            .focusable()
-            .focused($focused)
-            .accessibilityElement(children: .combine)
-        }
-    }
 }

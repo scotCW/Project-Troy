@@ -2,7 +2,7 @@ import Foundation
 
 /// A published item on Odysee: a video ("stream") or a channel. Only the fields Troy uses are decoded.
 /// The same type serves both, since the fields Troy shows (title, thumbnail) are shared.
-struct Claim: Decodable, Identifiable, Hashable {
+struct Claim: Codable, Identifiable, Hashable {
     let claimId: String
     let name: String
     let permanentURL: String
@@ -21,18 +21,28 @@ struct Claim: Decodable, Identifiable, Hashable {
     }
 
     static let thumbnailOptimizer = "https://thumbnails.odycdn.com/optimize/"
+    /// RFC 3986 unreserved characters; `.alphanumerics` would let non-ASCII letters through unescaped.
+    private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
-    /// Routes a thumbnail through Odysee's optimizer; nil unless it is a web URL.
+    /// Routes a thumbnail through Odysee's optimizer at Troy's own size; nil unless it is a web URL.
     static func optimized(_ original: String?, width: Int, height: Int) -> URL? {
-        guard let original, let scheme = URL(string: original)?.scheme?.lowercased(),
-              scheme == "https" || scheme == "http" else { return nil }
-        if original.hasPrefix(thumbnailOptimizer) { return URL(string: original) }
-        return URL(string: "\(thumbnailOptimizer)s:\(width):\(height)/quality:85/plain/\(original)")
+        guard var source = original else { return nil }
+        // An uploader can already point at the optimizer, with any size they like; keep only the source image.
+        if source.hasPrefix(thumbnailOptimizer) {
+            guard let range = source.range(of: "/plain/") else { return nil }
+            source = String(source[range.upperBound...])
+            source = source.removingPercentEncoding ?? source
+        }
+        guard let scheme = URL(string: source)?.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              // Percent-encoded whole, so a `?`, `#` or `../` in it stays part of the source (checked against the optimizer 2026-12-06).
+              let escaped = source.addingPercentEncoding(withAllowedCharacters: unreserved)
+        else { return nil }
+        return URL(string: "\(thumbnailOptimizer)s:\(width):\(height)/quality:85/plain/\(escaped)")
     }
     var duration: Duration? { value?.video?.duration.map { .seconds($0) } }
     var releaseDate: Date? { value?.releaseTime.flatMap(Double.init).map { Date(timeIntervalSince1970: $0) } }
 
-    struct Value: Decodable, Hashable {
+    struct Value: Codable, Hashable {
         let title: String?
         let description: String?
         let thumbnail: Thumbnail?
@@ -40,15 +50,15 @@ struct Claim: Decodable, Identifiable, Hashable {
         let releaseTime: String?
     }
 
-    struct Thumbnail: Decodable, Hashable {
+    struct Thumbnail: Codable, Hashable {
         let url: String?
     }
 
-    struct Video: Decodable, Hashable {
+    struct Video: Codable, Hashable {
         let duration: Int?
     }
 
-    struct Channel: Decodable, Hashable {
+    struct Channel: Codable, Hashable {
         let claimId: String
         let name: String
         let value: ChannelValue?
@@ -56,7 +66,7 @@ struct Claim: Decodable, Identifiable, Hashable {
         var title: String { value?.title ?? name }
     }
 
-    struct ChannelValue: Decodable, Hashable {
+    struct ChannelValue: Codable, Hashable {
         let title: String?
         let thumbnail: Thumbnail?
     }
@@ -64,6 +74,20 @@ struct Claim: Decodable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case claimId, name, value, signingChannel
         case permanentURL = "permanentUrl"
+    }
+
+    init(claimId: String, name: String, permanentURL: String, value: Value?, signingChannel: Channel?) {
+        self.claimId = claimId
+        self.name = name
+        self.permanentURL = permanentURL
+        self.value = value
+        self.signingChannel = signingChannel
+    }
+
+    /// What watch history keeps: enough to show and play the video again, without the description, which can be long.
+    var forHistory: Claim {
+        let trimmed = value.map { Value(title: $0.title, description: nil, thumbnail: $0.thumbnail, video: $0.video, releaseTime: $0.releaseTime) }
+        return Claim(claimId: claimId, name: name, permanentURL: permanentURL, value: trimmed, signingChannel: signingChannel)
     }
 
     init(from decoder: Decoder) throws {

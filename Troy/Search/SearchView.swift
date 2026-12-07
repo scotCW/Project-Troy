@@ -5,10 +5,9 @@ struct SearchView: View {
     @State private var channels: [Claim] = []
     @State private var videos: [Claim] = []
     @State private var error: Error?
-    @State private var playing: Claim?
     @State private var attempt = 0
     @State private var nothingFound = false
-    @State private var path: [ChannelSummary] = []
+    @State private var path: [Route] = []
     @Environment(HiddenChannels.self) private var hidden
 
     private var shownChannels: [Claim] { channels.filter { !hidden.contains($0.claimId) } }
@@ -29,7 +28,7 @@ struct SearchView: View {
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 40) {
                                 ForEach(shownChannels) { channel in
-                                    NavigationLink(value: ChannelSummary(channel)) { ChannelCard(channel: ChannelSummary(channel)) }
+                                    NavigationLink(value: Route.channel(ChannelSummary(channel))) { ChannelCard(channel: ChannelSummary(channel)) }
                                         .buttonStyle(LiftButtonStyle())
                                 }
                             }
@@ -42,7 +41,7 @@ struct SearchView: View {
                         if !shownChannels.isEmpty {
                             Text("Videos").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)
                         }
-                        VideoGrid(videos: videos, playing: $playing, openChannel: .pushing(onto: $path))
+                        VideoGrid(videos: videos)
                             .padding(.horizontal, 80)
                     }
                 }
@@ -54,9 +53,9 @@ struct SearchView: View {
             }
             .searchable(text: $query, prompt: "Videos and channels")
             .task(id: "\(attempt)|\(query)") { await search() }
-            .navigationDestination(for: ChannelSummary.self) { ChannelView(channel: $0) }
+            .routeDestinations()
         }
-        .fullScreenCover(item: $playing) { PlayerView(claim: $0) }
+        .environment(\.navigate, .on($path))
     }
 
     private func search() async {

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct PlayerView: View {
     let claim: Claim
+    /// Seconds to start from, when resuming.
+    var startAt: Double?
     @State private var player: AVPlayer?
     @State private var error: Error?
     @State private var attempt = 0
@@ -10,7 +12,10 @@ struct PlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(HiddenChannels.self) private var hidden
+    @Environment(WatchHistory.self) private var history
+    @Environment(\.scenePhase) private var scenePhase
     @State private var reporting = false
+    @State private var recorder: PlaybackRecorder?
 
     var body: some View {
         ZStack {
@@ -34,7 +39,13 @@ struct PlayerView: View {
             }
         }
         .task(id: attempt) { await load() }
-        .onDisappear { player?.pause() }
+        .onDisappear {
+            recorder?.stop()
+            player?.pause()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase != .active { recorder?.save() }
+        }
         .fullScreenCover(isPresented: $reporting) { ReportView(video: claim) }
         .onChange(of: hidden.titles) {
             // Hiding the channel from the report screen also leaves its video.
@@ -58,6 +69,8 @@ struct PlayerView: View {
     }
 
     private func load() async {
+        recorder?.stop()
+        recorder = nil
         error = nil
         player = nil
         ready = false
@@ -65,10 +78,21 @@ struct PlayerView: View {
             let url = try await OdyseeAPI().streamingURL(for: claim)
             let item = AVPlayerItem(url: url)
             let player = AVPlayer(playerItem: item)
-            player.play()
+            // Only set by the UI tests' launch arguments, so test runs play silently.
+            player.isMuted = UserDefaults.standard.bool(forKey: "TroyMuted")
             self.player = player
             // A refused stream (e.g. HTTP 401 from Odysee's CDN) only shows up as the item failing; without this the screen stays black.
             let status = await item.settledStatus()
+            if status == .readyToPlay {
+                // Seek before playing, so a resumed video doesn't flash its first frames.
+                if let startAt, startAt > 0 {
+                    await player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600))
+                }
+                player.play()
+                let recorder = PlaybackRecorder(player: player, claim: claim, history: history)
+                recorder.start()
+                self.recorder = recorder
+            }
             withAnimation(reduceMotion ? nil : .default) { ready = status == .readyToPlay }
             if status == .failed {
                 player.pause()
@@ -83,6 +107,38 @@ struct PlayerView: View {
         } catch {
             self.error = error
         }
+    }
+}
+
+/// Saves the playback position to watch history every 10 seconds, and when asked (leaving the player, the app going to the background).
+final class PlaybackRecorder {
+    private let player: AVPlayer
+    private let claim: Claim
+    private let history: WatchHistory
+    private var observer: Any?
+
+    init(player: AVPlayer, claim: Claim, history: WatchHistory) {
+        self.player = player
+        self.claim = claim
+        self.history = history
+    }
+
+    func start() {
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.save() }
+        }
+    }
+
+    func save() {
+        guard let item = player.currentItem, item.status == .readyToPlay else { return }
+        let duration = item.duration.seconds
+        history.record(claim, position: player.currentTime().seconds, duration: duration.isFinite ? duration : nil)
+    }
+
+    func stop() {
+        save()
+        if let observer { player.removeTimeObserver(observer) }
+        observer = nil
     }
 }
 
