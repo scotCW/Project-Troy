@@ -10,7 +10,9 @@ struct TroyApp: App {
         // Only the UI tests pass this launch argument, so each test starts from a fresh install's state.
         // Cleared before the stores below read their saved data.
         if UserDefaults.standard.bool(forKey: "TroyResetForTests") {
-            for key in ["hiddenChannels", "watchHistory", "homeLayout"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in HiddenChannels.storedKeys + WatchHistory.storedKeys + HomeLayout.storedKeys {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
         }
         _hidden = State(initialValue: HiddenChannels())
         _history = State(initialValue: WatchHistory())

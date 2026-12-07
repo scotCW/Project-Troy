@@ -9,6 +9,8 @@ final class HiddenChannels {
     private(set) var titles: [String: String]
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "hiddenChannels"
+    /// Everything this type keeps in UserDefaults.
+    static let storedKeys = [key]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -28,6 +30,12 @@ final class HiddenChannels {
     func showAll() {
         titles = [:]
         save()
+    }
+
+    /// As on a fresh install.
+    func eraseAll() {
+        titles = [:]
+        defaults.removeObject(forKey: Self.key)
     }
 
     func contains(_ channelID: String) -> Bool { titles[channelID] != nil }

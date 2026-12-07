@@ -7,7 +7,8 @@ Troy TV: an unofficial tvOS client for Odysee. SwiftUI, tvOS 17+, Swift 6 with `
 - `Troy.xcodeproj`: hand-maintained, uses file-system synchronized groups (objectVersion 77), so new files under `Troy/` and `TroyTests/` are picked up without editing the project.
 - `Troy/Odysee/`: the only code that talks to Odysee (`OdyseeAPI`) and the decoded models.
 - `Troy/Home`, `Troy/Search`, `Troy/Channel`, `Troy/Video`, `Troy/Player`: screens. Home and Search each have a NavigationStack of `Route`s; cards open screens through the `navigate` environment action, not their own covers.
-- `WatchHistory`, `HiddenChannels` and `HomeLayout`: the only stored data, in UserDefaults (keys `watchHistory`, `hiddenChannels`, `homeLayout`; tvOS has no lasting file storage). Keep history small; it drops descriptions and caps at 200 videos.
+- `WatchHistory`, `HiddenChannels` and `HomeLayout`: the only stored data, in UserDefaults (keys `watchHistory`, `watchHistoryPaused`, `hiddenChannels`, `homeLayout`; tvOS has no lasting file storage). Keep history small; it drops descriptions and caps at 200 videos.
+- Anything that makes Troy different after a relaunch (including history being recorded) must be changeable in Settings and undone by Settings → Erase All Data. A new stored value goes in its type's `storedKeys` and `eraseAll()`; `StoredDataTests` checks nothing is left behind.
 - `HomeLayout`: the order of Home's rows and which are off. Troy's own rows (Continue Watching; later Following) have `troy.` ids; the rest are Odysee's category ids, merged in whenever the categories load.
 - `TroyTests/`: Swift Testing; decoding fixtures are trimmed real responses.
 - `Config/Signing.xcconfig`: the project's base config. It includes the git-ignored `Config/Local.xcconfig` for `DEVELOPMENT_TEAM`; never commit a Team ID to the project file.

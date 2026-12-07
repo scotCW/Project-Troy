@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What Troy keeps on this Apple TV, and the ways to clear it.
+/// Everything Troy keeps on this Apple TV between launches, and a way to change or undo each of it here:
+/// Home's rows, watch history (and whether it's recorded), hidden channels, and Erase All Data.
 struct SettingsView: View {
     var body: some View {
         ScrollView {
@@ -9,6 +10,7 @@ struct SettingsView: View {
                 HomeScreenSettings()
                 WatchHistorySettings()
                 HiddenChannelSettings()
+                EraseAllSettings()
             }
             .frame(maxWidth: 1200, alignment: .leading)
             .padding(80)
@@ -77,8 +79,12 @@ private struct WatchHistorySettings: View {
     @State private var confirming = false
 
     var body: some View {
+        @Bindable var history = history
         VStack(alignment: .leading, spacing: 20) {
             InfoSection(title: "Watch History", text: summary)
+            Toggle("Record Watch History", isOn: $history.isRecording)
+                .frame(width: 900)
+                .padding(.horizontal, 24)
             if !history.entries.isEmpty {
                 Button("Clear Watch History", systemImage: "trash") { confirming = true }
                     .padding(.horizontal, 24)
@@ -93,9 +99,11 @@ private struct WatchHistorySettings: View {
     }
 
     private var summary: String {
-        let about = "Troy remembers what you've watched and where you stopped, so you can pick up where you left off. It's kept on this Apple TV only."
+        let about = history.isRecording
+            ? "Troy remembers what you've watched and where you stopped, so you can pick up where you left off. It's kept on this Apple TV only."
+            : "Troy isn't recording what you watch. What it already has stays until you clear it."
         switch history.entries.count {
-        case 0: return about + " Nothing yet."
+        case 0: return about + (history.isRecording ? " Nothing yet." : "")
         case 1: return about + " 1 video so far."
         case let count: return about + " \(count) videos so far."
         }
@@ -120,5 +128,36 @@ private struct HiddenChannelSettings: View {
                     .padding(.horizontal, 24)
             }
         }
+    }
+}
+
+/// Puts Troy back the way it was when first installed.
+private struct EraseAllSettings: View {
+    @Environment(HomeLayout.self) private var layout
+    @Environment(WatchHistory.self) private var history
+    @Environment(HiddenChannels.self) private var hidden
+    @State private var confirming = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            InfoSection(title: "Erase All Data", text: "Puts Troy back the way it was when it was first installed: Home's rows and order are reset, watch history is cleared and recorded again, hidden channels are shown again, and saved images and pages are removed.")
+            Button("Erase All Data", systemImage: "trash") { confirming = true }
+                .padding(.horizontal, 24)
+                .confirmationDialog("Erase all of Troy's data?", isPresented: $confirming, titleVisibility: .visible) {
+                    Button("Erase All Data", role: .destructive) { eraseAll() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This can't be undone.")
+                }
+        }
+    }
+
+    private func eraseAll() {
+        layout.eraseAll()
+        history.eraseAll()
+        hidden.eraseAll()
+        // Troy's requests go through the shared session, which also keeps a disk cache between launches.
+        URLCache.shared.removeAllCachedResponses()
+        Thumbnail.clearCache()
     }
 }

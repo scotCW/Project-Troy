@@ -44,6 +44,8 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 - [x] Home shows a "Continue Watching" row first (up to 20 videos). Hold select on one of its cards to remove it.
 - [x] Settings tab: "Clear Watch History" (choose, then confirm), and the hidden channels, each of which can be shown again (or all at once).
 - [x] Home Screen in Settings: turn any row off (Continue Watching and each of Odysee's categories), turn them all off or on, move rows up, down, to the top or bottom, and Reset to Odysee's order. Kept on the device; Home only fetches the rows that are on, and says so when every row is off.
+- [x] Settings → Watch History: Record Watch History can be turned off (nothing new is recorded or updated until it's on again).
+- [x] Settings → Erase All Data (choose, then confirm): puts Troy back as first installed, including the shared HTTP cache. Rule: anything that changes Troy after a relaunch is changeable in Settings and undone by this.
 - [x] About's privacy text says history stays on the Apple TV and Settings clears it. The published privacy policy needs the same update when this ships.
 
 ### 5. Video detail screen

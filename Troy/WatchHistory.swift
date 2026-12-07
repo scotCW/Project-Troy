@@ -20,8 +20,15 @@ final class WatchHistory {
 
     /// Most recent first.
     private(set) var entries: [Entry]
+    /// Off: nothing new is recorded or updated; what's already there stays until cleared.
+    var isRecording: Bool {
+        didSet { isRecording ? defaults.removeObject(forKey: Self.pausedKey) : defaults.set(true, forKey: Self.pausedKey) }
+    }
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "watchHistory"
+    private static let pausedKey = "watchHistoryPaused"
+    /// Everything this type keeps in UserDefaults.
+    static let storedKeys = [key, pausedKey]
 
     static let limit = 200
     /// Less than this watched isn't worth resuming (or recording).
@@ -30,6 +37,7 @@ final class WatchHistory {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         entries = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+        isRecording = !defaults.bool(forKey: Self.pausedKey)
     }
 
     func entry(for videoID: String) -> Entry? { entries.first { $0.id == videoID } }
@@ -47,6 +55,7 @@ final class WatchHistory {
     }
 
     func record(_ video: Claim, position: Double, duration: Double?, now: Date = .now) {
+        guard isRecording else { return }
         let duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? video.duration.map { Double($0.components.seconds) } ?? 0
         guard duration > 0, position.isFinite, position >= 0 else { return }
         let existing = entries.firstIndex { $0.id == video.claimId }
@@ -84,6 +93,12 @@ final class WatchHistory {
     func clear() {
         entries = []
         save()
+    }
+
+    /// As on a fresh install: nothing recorded, and recording on.
+    func eraseAll() {
+        clear()
+        isRecording = true
     }
 
     private func save() {

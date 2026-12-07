@@ -21,6 +21,8 @@ final class HomeLayout {
     private var odyseeOrder: [Row]
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "homeLayout"
+    /// Everything this type keeps in UserDefaults.
+    static let storedKeys = [key]
 
     private struct Stored: Codable {
         var rows: [Row]
@@ -100,6 +102,12 @@ final class HomeLayout {
         rows = Self.ownRows + odyseeOrder
         off = []
         save()
+    }
+
+    /// As on a fresh install: Odysee's order, all on, nothing saved until Odysee's categories next load.
+    func eraseAll() {
+        reset()
+        defaults.removeObject(forKey: Self.key)
     }
 
     private func save() {

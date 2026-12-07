@@ -17,7 +17,7 @@ struct AboutView: View {
                     Text(version).foregroundStyle(.secondary)
                 }
                 section("Unofficial", "Troy is an independent app for watching videos on Odysee. It is not made, endorsed or supported by Odysee.")
-                section("Privacy", "Troy collects nothing: no accounts of its own, no analytics, no ads, no tracking. To show and play videos it connects only to Odysee's servers, which see your IP address and what you watch, as covered by Odysee's privacy policy. Your watch history and hidden channels stay on this Apple TV, and Settings clears them.")
+                section("Privacy", "Troy collects nothing: no accounts of its own, no analytics, no ads, no tracking. To show and play videos it connects only to Odysee's servers, which see your IP address and what you watch, as covered by Odysee's privacy policy. Your watch history, hidden channels and Home screen choices stay on this Apple TV. Settings can turn watch history off and erase all of it.")
                 section("Content", "Videos are uploaded by Odysee's users. Troy hides videos marked mature and Shorts. Some creators' videos only play on odysee.com; Troy shows them as unavailable.")
                 section("Reporting and Hiding", "To report a video to Odysee or hide its channel, open the video, hold select on it in a list, or choose More (…) while it plays. Hidden channels are kept on this Apple TV only; Settings shows them again.")
                 SourceCode()

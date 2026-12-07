@@ -23,6 +23,9 @@ struct Thumbnail: View {
 
     private static let cache = NSCache<NSURL, UIImage>()
 
+    /// Memory only, so it never outlives the app; Erase All Data empties it anyway.
+    static func clearCache() { cache.removeAllObjects() }
+
     private static func load(_ url: URL?) async -> UIImage? {
         guard let url else { return nil }
         if let cached = cache.object(forKey: url as NSURL) { return cached }

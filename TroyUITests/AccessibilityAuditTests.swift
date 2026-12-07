@@ -175,6 +175,33 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(rowButtons.element(boundBy: 0).label.hasPrefix("Continue Watching"), "Reset didn't restore the order")
     }
 
+    /// Settings → Watch History: turn recording off; then Erase All Data puts it back on.
+    func testRecordingAndEraseAll() throws {
+        goToTab("Settings")
+        let recording = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Record Watch History'")).firstMatch
+        XCTAssertTrue(recording.waitForExistence(timeout: 10), "No Record Watch History switch")
+        for _ in 0..<30 where !recording.hasFocus { remote.press(.down) }
+        XCTAssertTrue(recording.hasFocus, "Couldn't reach Record Watch History")
+        remote.press(.select)
+        let notRecording = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "isn't recording")).firstMatch
+        XCTAssertTrue(notRecording.waitForExistence(timeout: 5), "Turning recording off didn't")
+
+        let erase = app.buttons["Erase All Data"]
+        for _ in 0..<40 where !erase.hasFocus { remote.press(.down) }
+        XCTAssertTrue(erase.hasFocus, "Couldn't reach Erase All Data")
+        try audit("Settings, recording off")
+        remote.press(.select)
+        // The dialog is a sheet with Cancel focused and Erase All Data beside it.
+        let confirm = app.sheets.buttons["Erase All Data"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation")
+        for direction in [XCUIRemote.Button.right, .left, .down, .up] {
+            for _ in 0..<3 where !confirm.hasFocus { remote.press(direction) }
+        }
+        XCTAssertTrue(confirm.hasFocus, "Couldn't reach the confirmation")
+        remote.press(.select)
+        XCTAssertTrue(notRecording.waitForNonExistence(timeout: 10), "Erase All Data didn't turn recording back on")
+    }
+
     /// Opens the focused button's menu and selects one of its choices.
     private func choose(_ choice: String) {
         remote.press(.select)
