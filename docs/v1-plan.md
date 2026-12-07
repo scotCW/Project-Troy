@@ -54,7 +54,20 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 - [x] Buttons: Play, or Resume from … and Start Over; Report; Hide Channel. Focus returns to Play/Resume when the player closes.
 - [x] The long-press menu stays on cards for quick access.
 
-### 6. Sign-in, following, history sync (blocked on Odysee)
+### 6. Top Shelf extension (0.3.0, needs nothing from Odysee)
+
+When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows Continue Watching instead of the static banner.
+
+- A Top Shelf extension (`TVTopShelfContentProvider`) with a sectioned row of up to 10 videos from Continue Watching: thumbnail, title, and progress. Selecting one opens Troy on that video's detail screen; Play opens the player at the saved position.
+- The extension reads watch history from an App Group (`UserDefaults(suiteName:)`), so `WatchHistory` moves to the shared suite. Existing history is copied over once on first launch, then removed from the old location. The App Group has to be registered in the release account before 0.3.0 is signed.
+- Troy tells tvOS to refresh the Top Shelf (`TVTopShelfContentProvider.topShelfContentDidChange()`) when history changes, is cleared or erased.
+- With no history, or with recording off and nothing left, the Top Shelf falls back to the static banner.
+- Settings → Watch History: "Show in Top Shelf" (on by default), since the Top Shelf is visible to anyone in the room. Kept in the shared suite, in `storedKeys`, and reset by Erase All Data.
+- The extension is read-only and makes no network requests of its own beyond loading thumbnails through Odysee's optimizer, the same as the app.
+- Tests: the shared-suite migration, the Top Shelf item list (order, cap, watched videos left out), and that Erase All Data clears the shared suite.
+- Privacy policy, About text and privacy manifest mention the Top Shelf before release.
+
+### 7. Sign-in, following, history sync (blocked on Odysee)
 
 - Sign-in with Odysee's device flow: the TV shows a code and a QR code, you approve it on your phone or computer at `odysee.com/$/activate`. This is an OAuth 2.0 device grant on Odysee's Keycloak (`sso.odysee.com`, realm `Users`).
   **Blocked:** needs Troy's own client ID from Odysee (ask on Odysee's Discord). Odysee's own technical notes say each TV client should use its own ID.
@@ -65,11 +78,11 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 - Signed out, everything works as in 0.1.0.
 - Privacy policy, About text and privacy manifest updated before release: Troy still collects nothing itself, but the account is Odysee's and the token is stored on the device.
 
-### 7. Adaptive streaming (blocked on Odysee)
+### 8. Adaptive streaming (blocked on Odysee)
 
 - Use a stream's HLS ladder (`master.m3u8`) for lower and adaptive quality, only if Odysee allows it and says how to find it without browser headers. Only for streams Troy is already allowed to play.
 
-### 8. Before 1.0.0 ships
+### 9. Before 1.0.0 ships
 
 - Real icon and Top Shelf artwork; App Store name "Troy TV", home-screen name "Troy".
 - Build with the current Xcode and tvOS SDK, and run the full test suite including the accessibility audit, on the simulator and a real Apple TV.
@@ -79,7 +92,6 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 
 ### Later
 
-- Top Shelf extension showing Continue Watching.
 - Channel banner.
 - Mark or hide videos a creator only allows on odysee.com, if Odysee exposes a reliable signal before playback (today Troy shows "This video isn't available").
 
@@ -87,7 +99,8 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 
 - **0.2.0** (optional, ships without Odysee): milestones 3, 4 and 5.
 - **0.2.1**: milestone 4's Record Watch History switch and Erase All Data.
-- **1.0.0**: milestone 6 (sign-in and following), plus 7 if Odysee allows it, and 8. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
+- **0.3.0**: milestone 6 (Top Shelf extension).
+- **1.0.0**: milestone 7 (sign-in and following), plus 8 if Odysee allows it, and 9. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
 
 ## Odysee rules that shape the code
 
