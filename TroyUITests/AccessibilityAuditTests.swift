@@ -42,7 +42,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     func testAbout() throws {
         goToTab("About")
-        XCTAssertTrue(app.staticTexts["Version 0.2.0 (2)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Version 0.2.1 (3)"].waitForExistence(timeout: 10))
         remote.press(.down)
         try audit("About")
     }
