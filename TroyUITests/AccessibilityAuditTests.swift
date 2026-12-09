@@ -127,9 +127,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["Clear Watch History"].waitForNonExistence(timeout: 10), "History wasn't cleared")
     }
 
-    /// Settings → Home Screen: turn a row off (Home drops it), move it to the top, turn everything off, then reset.
+    /// Settings → Home Screen Rows: pick a row up and move it, turn it off (Home drops it), move it from its menu, turn everything off, then reset.
     func testHomeLayout() throws {
-        goToTab("Settings")
+        try openHomeScreenSettings()
         let rowButtons = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', on' OR label ENDSWITH ', off'"))
         XCTAssertTrue(rowButtons.element(boundBy: 2).waitForExistence(timeout: 10), "No Home rows in Settings")
         // The second row: the first category after Continue Watching.
@@ -139,6 +139,28 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.hasFocus, "Couldn't reach the \(name) row")
         try audit("Settings, Home Screen")
 
+        // Move picks the row up; swipes move it, not the focus; select puts it down.
+        choose("Move")
+        let moving = app.buttons["Moving \(name)"]
+        XCTAssertTrue(moving.waitForExistence(timeout: 5), "\(name) wasn't picked up")
+        XCTAssertTrue(moving.hasFocus, "The row being moved doesn't have focus")
+        try audit("Settings, moving a row")
+        remote.press(.down)
+        remote.press(.down)
+        remote.press(.up)
+        XCTAssertTrue(moving.hasFocus, "Focus left the row being moved")
+        let allRows = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', on' OR label ENDSWITH ', off' OR label BEGINSWITH 'Moving '"))
+        XCTAssertEqual(allRows.element(boundBy: 2).label, "Moving \(name)", "\(name) didn't move down one place")
+        // Past the top, swiping up stays on the row rather than going to the tab bar.
+        for _ in 0..<4 { remote.press(.up) }
+        XCTAssertTrue(moving.hasFocus, "Focus left the row being moved at the top")
+        XCTAssertEqual(allRows.element(boundBy: 0).label, "Moving \(name)", "\(name) didn't reach the top")
+        remote.press(.select)
+        let placed = app.buttons["\(name), on"]
+        XCTAssertTrue(placed.waitForExistence(timeout: 5), "\(name) wasn't put down")
+        XCTAssertTrue(placed.hasFocus)
+        XCTAssertEqual(rowButtons.element(boundBy: 0).label, "\(name), on")
+
         choose("Turn Off")
         XCTAssertTrue(app.buttons["\(name), off"].waitForExistence(timeout: 5), "\(name) wasn't turned off")
 
@@ -146,11 +168,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label != %@", name)).firstMatch.waitForExistence(timeout: 30))
         XCTAssertFalse(app.staticTexts[name].exists, "Home still shows \(name)")
 
-        goToTab("Settings")
+        try openHomeScreenSettings()
         let offRow = app.buttons["\(name), off"]
         for _ in 0..<6 where !offRow.hasFocus { remote.press(.down) }
-        choose("Move to Top")
-        XCTAssertTrue(rowButtons.element(boundBy: 0).label.hasPrefix(name), "\(name) didn't move to the top")
+        choose("Move Down")
+        XCTAssertTrue(rowButtons.element(boundBy: 1).label.hasPrefix(name), "\(name) didn't move down")
 
         let allOff = app.buttons["Turn All Off"]
         let reset = app.buttons["Reset"]
@@ -166,7 +188,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Home Is Empty"].waitForExistence(timeout: 10), "Home isn't empty with every row off")
         try audit("Home, every row off")
 
-        goToTab("Settings")
+        try openHomeScreenSettings()
         for _ in 0..<30 where !layoutButtons.exists { remote.press(.down) }
         for _ in 0..<3 where !reset.hasFocus { remote.press(.right) }
         XCTAssertTrue(reset.hasFocus, "Couldn't reach Reset")
@@ -217,6 +239,17 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Moves focus up to the tab bar (Menu, but only while it doesn't have focus: Menu there leaves the app) and onto a tab.
+    /// Settings → Home Screen Rows, which has a screen of its own.
+    private func openHomeScreenSettings() throws {
+        goToTab("Settings")
+        let link = app.buttons["Home Screen Rows"]
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "No Home Screen Rows in Settings")
+        for _ in 0..<6 where !link.hasFocus { remote.press(.down) }
+        XCTAssertTrue(link.hasFocus, "Couldn't reach Home Screen Rows")
+        try audit("Settings")
+        remote.press(.select)
+    }
+
     private func goToTab(_ name: String) {
         let tabs = app.tabBars.buttons
         let focusedTab = tabs.matching(NSPredicate(format: "hasFocus == true")).firstMatch

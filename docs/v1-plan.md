@@ -44,6 +44,8 @@ Kept on the device only, like hidden channels. tvOS gives apps no lasting file s
 - [x] Home shows a "Continue Watching" row first (up to 20 videos). Hold select on one of its cards to remove it.
 - [x] Settings tab: "Clear Watch History" (choose, then confirm), and the hidden channels, each of which can be shown again (or all at once).
 - [x] Home Screen in Settings: turn any row off (Continue Watching and each of Odysee's categories), turn them all off or on, move rows up, down, to the top or bottom, and Reset to Odysee's order. Kept on the device; Home only fetches the rows that are on, and says so when every row is off.
+- [x] Moving a row the Home Screen way: hold select on it (or choose Move), swipe up or down, then press select or Menu. The other rows are disabled meanwhile, so the swipes move the row and focus stays on it. The hold itself needs checking on a real Apple TV: the simulator can't long-press.
+- [x] Settings: Home's rows move to a Home Screen Rows screen of their own, so Watch History, Hidden Channels and Erase All Data aren't below a long list of categories.
 - [x] Settings → Watch History: Record Watch History can be turned off (nothing new is recorded or updated until it's on again).
 - [x] Settings → Erase All Data (choose, then confirm): puts Troy back as first installed, including the shared HTTP cache. Rule: anything that changes Troy after a relaunch is changeable in Settings and undone by this.
 - [x] About's privacy text says history stays on the Apple TV and Settings clears it. The published privacy policy needs the same update when this ships.
@@ -98,7 +100,7 @@ When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows C
 ## Release order
 
 - **0.2.0** (optional, ships without Odysee): milestones 3, 4 and 5.
-- **0.2.1**: milestone 4's Record Watch History switch and Erase All Data.
+- **0.2.1**: milestone 4's Record Watch History switch and Erase All Data, moving Home's rows by holding select, and Home's rows on a Settings screen of their own.
 - **0.3.0**: milestone 6 (Top Shelf extension).
 - **1.0.0**: milestone 7 (sign-in and following), plus 8 if Odysee allows it, and 9. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
 

@@ -1,16 +1,30 @@
 import SwiftUI
 
 /// Everything Troy keeps on this Apple TV between launches, and a way to change or undo each of it here:
-/// Home's rows, watch history (and whether it's recorded), hidden channels, and Erase All Data.
+/// Home's rows (on a screen of their own), watch history (and whether it's recorded), hidden channels, and Erase All Data.
 struct SettingsView: View {
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 60) {
-                Text("Settings").font(.largeTitle.bold())
-                HomeScreenSettings()
+        NavigationStack {
+            SettingsPage(title: "Settings") {
+                HomeScreenLink()
                 WatchHistorySettings()
                 HiddenChannelSettings()
                 EraseAllSettings()
+            }
+        }
+    }
+}
+
+/// A Settings screen: a large title over its sections.
+private struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 60) {
+                Text(title).font(.largeTitle.bold())
+                content
             }
             .frame(maxWidth: 1200, alignment: .leading)
             .padding(80)
@@ -18,30 +32,78 @@ struct SettingsView: View {
     }
 }
 
-/// Home's rows: turn each on or off and move it. tvOS has no drag to reorder, so each row opens a short menu.
+/// Home's rows get a screen of their own, so the other settings aren't below a long list of categories.
+private struct HomeScreenLink: View {
+    @Environment(HomeLayout.self) private var layout
+
+    var body: some View {
+        let on = layout.rows.filter { layout.isOn($0.id) }.count
+        let status = on == layout.rows.count ? "All rows on" : "\(on) of \(layout.rows.count) rows on"
+        VStack(alignment: .leading, spacing: 20) {
+            InfoSection(title: "Home Screen", text: "Choose which rows Home shows, and in what order.")
+            NavigationLink {
+                SettingsPage(title: "Home Screen") { HomeScreenSettings() }
+            } label: {
+                HStack(spacing: 24) {
+                    Image(systemName: "rectangle.grid.1x2")
+                    Text("Home Screen Rows")
+                    Spacer()
+                    Text(status).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+                // A button pads its label; this lines it up with the switches below, which are 900 wide.
+                .frame(width: 836)
+            }
+            .padding(.horizontal, 24)
+            .accessibilityLabel("Home Screen Rows")
+            .accessibilityValue(status)
+        }
+    }
+}
+
+/// Home's rows: turn each on or off and move it. Select a row for its menu; hold select (or choose Move) to pick it up,
+/// then swipe up or down to move it and press select or Menu to put it down, as on the Apple TV Home Screen.
 private struct HomeScreenSettings: View {
     @Environment(HomeLayout.self) private var layout
     @State private var editing: HomeLayout.Row?
     @State private var resetting = false
+    /// The row being moved, if any. Every other row is disabled meanwhile, so swiping moves the row, not the focus.
+    @State private var moving: String?
+    @State private var movingSince = Date.distantPast
+    @FocusState private var focused: String?
 
     var body: some View {
+        ScrollViewReader { scroller in
         VStack(alignment: .leading, spacing: 20) {
-            InfoSection(title: "Home Screen", text: "Choose which rows Home shows, and in what order. Select a row to turn it off or move it.")
+            InfoSection(title: "Rows", text: "Choose which rows Home shows, and in what order. Select a row to turn it off or move it, or hold select on a row to move it.")
             ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
                 let on = layout.isOn(row.id)
-                Button { editing = row } label: {
+                let isMoving = moving == row.id
+                Button {
+                    if isMoving {
+                        // A long press may end with the button's own action as select is let go; that isn't a drop.
+                        if Date.now.timeIntervalSince(movingSince) > 0.8 { moving = nil }
+                    } else {
+                        editing = row
+                    }
+                } label: {
                     HStack(spacing: 24) {
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: isMoving ? "arrow.up.and.down" : on ? "checkmark.circle.fill" : "circle")
                         Text(row.label)
                         Spacer()
-                        Text(on ? "On" : "Off").foregroundStyle(.secondary)
+                        Text(isMoving ? "Swipe up or down, then select" : on ? "On" : "Off").foregroundStyle(.secondary)
                     }
                     .frame(width: 900)
                 }
                 .padding(.horizontal, 24)
-                .accessibilityLabel("\(row.label), \(on ? "on" : "off")")
+                .scaleEffect(isMoving ? 1.05 : 1)
+                .focused($focused, equals: row.id)
+                .disabled(moving != nil && !isMoving)
+                .id(row.id)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in pickUp(row) })
+                .accessibilityLabel(isMoving ? "Moving \(row.label)" : "\(row.label), \(on ? "on" : "off")")
                 .accessibilityValue("Row \(index + 1) of \(layout.rows.count)")
-                .accessibilityHint("Turns it off or on, or moves it")
+                .accessibilityHint(isMoving ? "Swipe up or down to move it, then select to put it down" : "Turns it off or on, or moves it")
             }
             HStack(spacing: 30) {
                 // Always shown: a button vanishing as it's selected would drop focus.
@@ -50,11 +112,31 @@ private struct HomeScreenSettings: View {
                 Button("Reset", systemImage: "arrow.counterclockwise") { resetting = true }
             }
             .padding(.horizontal, 24)
+            .disabled(moving != nil)
+        }
+        // Here rather than on the row: a button doesn't get these itself.
+        .onMoveCommand { direction in
+            guard let moving else { return }
+            switch direction {
+            case .up: move(moving, .up, scroller)
+            case .down: move(moving, .down, scroller)
+            default: break
+            }
+        }
+        .onExitCommand(perform: moving == nil ? nil : { moving = nil })
+        }
+        .animation(.snappy, value: layout.rows)
+        .onChange(of: focused) {
+            // A swipe may still move the focus (to the tab bar, say); keep it on the row being moved.
+            if let moving, focused != moving { focused = moving }
         }
         .confirmationDialog(editing?.label ?? "", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
                             titleVisibility: .visible, presenting: editing) { row in
             let index = layout.rows.firstIndex { $0.id == row.id } ?? 0
             Button(layout.isOn(row.id) ? "Turn Off" : "Turn On") { layout.set(row.id, on: !layout.isOn(row.id)) }
+            if layout.rows.count > 1 {
+                Button("Move") { pickUp(row) }
+            }
             if index > 0 {
                 Button("Move Up") { layout.move(row.id, .up) }
                 Button("Move to Top") { layout.move(row.id, .top) }
@@ -70,6 +152,21 @@ private struct HomeScreenSettings: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("All rows are turned on, in Odysee's order.")
+        }
+    }
+
+    private func pickUp(_ row: HomeLayout.Row) {
+        guard moving == nil, layout.rows.count > 1 else { return }
+        moving = row.id
+        movingSince = .now
+        focused = row.id
+    }
+
+    private func move(_ id: String, _ direction: HomeLayout.Move, _ scroller: ScrollViewProxy) {
+        layout.move(id, direction)
+        scroller.scrollTo(id, anchor: .center)
+        if let index = layout.rows.firstIndex(where: { $0.id == id }) {
+            AccessibilityNotification.Announcement("Row \(index + 1) of \(layout.rows.count)").post()
         }
     }
 }
