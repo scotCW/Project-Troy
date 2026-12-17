@@ -76,6 +76,7 @@ private struct HomeScreenSettings: View {
         ScrollViewReader { scroller in
         VStack(alignment: .leading, spacing: 20) {
             InfoSection(title: "Rows", text: "Choose which rows Home shows, and in what order. Select a row to turn it off or move it, or hold select on a row to move it.")
+                .disabled(moving != nil)
             ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
                 let on = layout.isOn(row.id)
                 let isMoving = moving == row.id
@@ -126,8 +127,10 @@ private struct HomeScreenSettings: View {
         .onExitCommand(perform: moving == nil ? nil : { moving = nil })
         }
         .animation(.snappy, value: layout.rows)
+        // With nothing else focusable, a swipe can't take the focus anywhere: it only moves the row.
+        .toolbar(moving == nil ? .automatic : .hidden, for: .tabBar)
         .onChange(of: focused) {
-            // A swipe may still move the focus (to the tab bar, say); keep it on the row being moved.
+            // A backstop: if anything still takes the focus while a row is moving, give it back to the row.
             if let moving, focused != moving { focused = moving }
         }
         .confirmationDialog(editing?.label ?? "", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
@@ -163,8 +166,11 @@ private struct HomeScreenSettings: View {
     }
 
     private func move(_ id: String, _ direction: HomeLayout.Move, _ scroller: ScrollViewProxy) {
-        layout.move(id, direction)
-        scroller.scrollTo(id, anchor: .center)
+        // One animation for the move and the scroll, so the list doesn't step twice.
+        withAnimation(.snappy) {
+            layout.move(id, direction)
+            scroller.scrollTo(id, anchor: .center)
+        }
         if let index = layout.rows.firstIndex(where: { $0.id == id }) {
             AccessibilityNotification.Announcement("Row \(index + 1) of \(layout.rows.count)").post()
         }

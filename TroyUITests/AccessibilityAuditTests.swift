@@ -40,6 +40,34 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit("Channel page")
     }
 
+    /// A video that plays to the end closes the player and goes back to its screen, with focus on Play.
+    func testPlayerClosesAtEnd() throws {
+        remote.press(.down)
+        let card = app.buttons.matching(NSPredicate(format: "hasFocus == true AND label CONTAINS ', '")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "No video card took focus")
+        // Each press of right skips ahead 10 seconds, so find a video under 15 minutes along the first row.
+        func minutes(_ label: String) -> Int? {
+            guard !label.contains("hour") else { return nil }
+            return label.firstMatch(of: /, (\d+) minutes?$/).flatMap { Int($0.1) }
+        }
+        for _ in 0..<20 where (minutes(card.label) ?? .max) >= 15 { remote.press(.right) }
+        guard let minutes = minutes(card.label), minutes < 15 else { throw XCTSkip("No video under 15 minutes in Home's first row") }
+        remote.press(.select)
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "Video detail never appeared")
+        remote.press(.select)
+        let more = app.cells["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 30), "Player never started")
+
+        // Skip to the end; checking only every 10 presses keeps it quick.
+        for _ in 0..<(minutes + 1) where more.exists {
+            for _ in 0..<6 { remote.press(.right) }
+        }
+        XCTAssertTrue(more.waitForNonExistence(timeout: 30), "The player didn't close at the end")
+        wait(for: [expectation(for: NSPredicate(format: "hasFocus == true"), evaluatedWith: play)], timeout: 10)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Resume from'")).firstMatch.exists, "A finished video still offers Resume")
+    }
+
     func testAbout() throws {
         goToTab("About")
         XCTAssertTrue(app.staticTexts["Version 0.2.1 (3)"].waitForExistence(timeout: 10))

@@ -39,6 +39,16 @@ struct PlayerView: View {
             }
         }
         .task(id: attempt) { await load() }
+        .task(id: ready) {
+            // At the end, go back to the video's screen (now marked watched), as the Apple TV app does,
+            // rather than leaving the player paused on the first frame.
+            guard ready, let item = player?.currentItem else { return }
+            for await _ in NotificationCenter.default.notifications(named: AVPlayerItem.didPlayToEndTimeNotification, object: item) {
+                recorder?.stop()
+                dismiss()
+                break
+            }
+        }
         .onDisappear {
             recorder?.stop()
             player?.pause()
