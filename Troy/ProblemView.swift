@@ -1,7 +1,17 @@
 import SwiftUI
 
 /// Odysee's CDN refused a stream (e.g. HTTP 401). AVPlayer only reports a generic failure, so the player raises this instead.
-struct PlaybackRefused: Error {}
+struct PlaybackRefused: Error {
+    /// What to show for a failed player item. Network trouble keeps its own message; anything else is a refusal.
+    static func reason(for itemError: Error?) -> Error {
+        // AVFoundation sometimes wraps the URL error.
+        let underlying = (itemError as NSError?)?.underlyingErrors.first
+        guard let urlError = (itemError as? URLError) ?? (underlying as? URLError) else { return PlaybackRefused() }
+        // A 401 partway into the file (the CDN served the start, then refused the rest, where this MP4 keeps its index)
+        // arrives as an "unknown error" URL error with CoreMedia's HTTP 401 (-16840) underneath. Checked 2026-12-16.
+        return urlError.code == .unknown ? PlaybackRefused() : urlError
+    }
+}
 
 /// Turns an error into something a viewer can act on: what happened and whether retrying can help.
 struct Problem {

@@ -20,6 +20,17 @@ struct ProblemTests {
         #expect(Problem(URLError(.userAuthenticationRequired)).title == "This video isn't available")
     }
 
+    @Test func refusedPartway() {
+        // What AVPlayer reported for a video whose CDN served the start of the file and refused the rest with 401.
+        let http401 = NSError(domain: "CoreMediaErrorDomain", code: -16840, userInfo: [NSLocalizedDescriptionKey: "HTTP 401: Unauthorized"])
+        let itemError = NSError(domain: NSURLErrorDomain, code: NSURLErrorUnknown, userInfo: [NSUnderlyingErrorKey: http401])
+        #expect(Problem(PlaybackRefused.reason(for: itemError)).title == "This video isn't available")
+        #expect(Problem(PlaybackRefused.reason(for: nil)).title == "This video isn't available")
+        // Network trouble while loading keeps its own message.
+        let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
+        #expect(Problem(PlaybackRefused.reason(for: offline)).title == "You're offline")
+    }
+
     @Test func rateLimited() {
         #expect(Problem(OdyseeAPI.APIError.badResponse(429)).title == "Odysee is busy")
     }

@@ -107,10 +107,7 @@ struct PlayerView: View {
             if status == .failed {
                 player.pause()
                 self.player = nil
-                // AVFoundation sometimes wraps the URL error; anything that isn't one counts as a refusal.
-                let underlying = (item.error as NSError?)?.underlyingErrors.first
-                let urlError = (item.error as? URLError) ?? (underlying as? URLError)
-                self.error = urlError.map { $0 as Error } ?? PlaybackRefused()
+                self.error = PlaybackRefused.reason(for: item.error)
             }
         } catch where Task.isCancelled {
             // URLSession reports cancellation as URLError.cancelled, not CancellationError.

@@ -102,6 +102,7 @@ When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows C
 
 - **0.2.0** (optional, ships without Odysee): milestones 3, 4 and 5.
 - **0.2.1**: milestone 4's Record Watch History switch and Erase All Data, moving Home's rows by holding select, Home's rows on a Settings screen of their own, and closing the player when a video ends.
+- **0.2.2**: a video Odysee's CDN refuses partway into the file (it served the start, then 401) says "This video isn't available" instead of "Something went wrong: unknown error".
 - **0.3.0**: milestone 6 (Top Shelf extension).
 - **1.0.0**: milestone 7 (sign-in and following), plus 8 if Odysee allows it, and 9. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
 
