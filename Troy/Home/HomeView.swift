@@ -12,6 +12,7 @@ struct HomeView: View {
     @Environment(HiddenChannels.self) private var hidden
     @Environment(WatchHistory.self) private var history
     @Environment(HomeLayout.self) private var layout
+    @Environment(OdyseeStatus.self) private var odysee
 
     /// Reloads when retried, when the categories arrive, and when Settings changes which rows are shown.
     private struct LoadKey: Hashable {
@@ -74,11 +75,10 @@ struct HomeView: View {
                 ContentUnavailableView("Home Is Empty", systemImage: "house",
                                        description: Text("Every row on Home is turned off. Turn some on in Settings."))
             } else if let error {
-                ProblemView(error: error) {
-                    categories = []
-                    videos = [:]
-                    finished = []
-                    attempt += 1
+                if odysee.seemsGone {
+                    OdyseeGoneView(since: odysee.unreachableSince) { retry() }
+                } else {
+                    ProblemView(error: error) { retry() }
                 }
             } else if loading, visibleRows.allSatisfy({ shelfVideos($0).isEmpty }) {
                 ProgressView()
@@ -89,6 +89,13 @@ struct HomeView: View {
         }
         .task(id: LoadKey(attempt: attempt, rows: layout.shown.map(\.id), haveCategories: !categories.isEmpty)) { await load() }
         .routeDestinations()
+    }
+
+    private func retry() {
+        categories = []
+        videos = [:]
+        finished = []
+        attempt += 1
     }
 
     private func shelfTitle(_ title: String) -> some View {

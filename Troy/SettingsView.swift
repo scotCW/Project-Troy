@@ -239,6 +239,7 @@ private struct EraseAllSettings: View {
     @Environment(HomeLayout.self) private var layout
     @Environment(WatchHistory.self) private var history
     @Environment(HiddenChannels.self) private var hidden
+    @Environment(OdyseeStatus.self) private var odysee
     @State private var confirming = false
 
     var body: some View {
@@ -259,6 +260,7 @@ private struct EraseAllSettings: View {
         layout.eraseAll()
         history.eraseAll()
         hidden.eraseAll()
+        odysee.eraseAll()
         // Troy's requests go through the shared session, which also keeps a disk cache between launches.
         URLCache.shared.removeAllCachedResponses()
         Thumbnail.clearCache()

@@ -41,6 +41,8 @@ struct StoredDataTests {
         let history = WatchHistory(defaults: defaults)
         let hidden = HiddenChannels(defaults: defaults)
         let layout = HomeLayout(defaults: defaults)
+        let odysee = OdyseeStatus(defaults: defaults, isOnline: { true })
+        odysee.observe(URLError(.cannotFindHost))
         layout.merge([category("featured"), category("tech")])
         layout.move("tech", .top)
         layout.set("featured", on: false)
@@ -51,8 +53,9 @@ struct StoredDataTests {
         history.eraseAll()
         hidden.eraseAll()
         layout.eraseAll()
+        odysee.eraseAll()
 
-        for key in WatchHistory.storedKeys + HiddenChannels.storedKeys + HomeLayout.storedKeys {
+        for key in WatchHistory.storedKeys + HiddenChannels.storedKeys + HomeLayout.storedKeys + OdyseeStatus.storedKeys {
             #expect(defaults.object(forKey: key) == nil, "\(key) is still stored")
         }
         #expect(history.entries.isEmpty && history.isRecording)

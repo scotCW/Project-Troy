@@ -12,6 +12,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app = XCUIApplication()
         // Tests play videos nobody is watching: keep them quiet.
         app.launchArguments += ["-TroyMuted", "YES", "-TroyResetForTests", "YES"]
+        if name.contains("testOdyseeOutage") { app.launchArguments += ["-TroySimulateOutage", "YES"] }
         app.launch()
         XCTAssertTrue(app.buttons.element(boundBy: 3).waitForExistence(timeout: 30), "Home never loaded")
     }
@@ -70,7 +71,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     func testAbout() throws {
         goToTab("About")
-        XCTAssertTrue(app.staticTexts["Version 0.2.2 (4)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Version 0.2.3 (5)"].waitForExistence(timeout: 10))
         remote.press(.down)
         try audit("About")
     }
@@ -236,10 +237,43 @@ final class AccessibilityAuditTests: XCTestCase {
         let notRecording = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "isn't recording")).firstMatch
         XCTAssertTrue(notRecording.waitForExistence(timeout: 5), "Turning recording off didn't")
 
+        try eraseAllData(audit: "Settings, recording off")
+        XCTAssertTrue(notRecording.waitForNonExistence(timeout: 10), "Erase All Data didn't turn recording back on")
+    }
+
+    /// Odysee first failed 7 hours ago and fails again (every request goes to an address that never resolves):
+    /// Home and Search say it may have shut down, Try Again doesn't hide that while it still fails,
+    /// and Erase All Data forgets the first failure.
+    func testOdyseeOutage() throws {
+        let notice = app.staticTexts["Odysee May Have Shut Down"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "No shutdown notice on Home")
+        let tryAgain = app.buttons["Try Again"]
+        for _ in 0..<3 where !tryAgain.hasFocus { remote.press(.down) }
+        XCTAssertTrue(tryAgain.hasFocus, "Couldn't reach Try Again")
+        try audit("Odysee may have shut down")
+        remote.press(.select)
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "The notice went away while Odysee still fails")
+
+        goToTab("Search")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        remote.press(.down)
+        field.typeText("news")
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "No shutdown notice in Search")
+
+        goToTab("Settings")
+        try eraseAllData(audit: nil)
+        goToTab("Home")
+        XCTAssertTrue(app.staticTexts["Odysee isn't responding"].waitForExistence(timeout: 10), "Erase All Data didn't forget the first failure")
+        XCTAssertFalse(notice.exists)
+    }
+
+    /// From Settings: Erase All Data, then confirm.
+    private func eraseAllData(audit screen: String?) throws {
         let erase = app.buttons["Erase All Data"]
         for _ in 0..<40 where !erase.hasFocus { remote.press(.down) }
         XCTAssertTrue(erase.hasFocus, "Couldn't reach Erase All Data")
-        try audit("Settings, recording off")
+        if let screen { try audit(screen) }
         remote.press(.select)
         // The dialog is a sheet with Cancel focused and Erase All Data beside it.
         let confirm = app.sheets.buttons["Erase All Data"].firstMatch
@@ -249,7 +283,7 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         XCTAssertTrue(confirm.hasFocus, "Couldn't reach the confirmation")
         remote.press(.select)
-        XCTAssertTrue(notRecording.waitForNonExistence(timeout: 10), "Erase All Data didn't turn recording back on")
+        _ = confirm.waitForNonExistence(timeout: 5)
     }
 
     /// Opens the focused button's menu and selects one of its choices.

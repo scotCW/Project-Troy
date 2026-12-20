@@ -9,6 +9,7 @@ struct SearchView: View {
     @State private var nothingFound = false
     @State private var path: [Route] = []
     @Environment(HiddenChannels.self) private var hidden
+    @Environment(OdyseeStatus.self) private var odysee
 
     private var shownChannels: [Claim] { channels.filter { !hidden.contains($0.claimId) } }
 
@@ -19,9 +20,15 @@ struct SearchView: View {
                     // Inside the scroll view, not an overlay: an overlay on top of the results was out of the
                     // remote's reach, so Try Again couldn't be selected.
                     if let error {
-                        ProblemView(error: error) { attempt += 1 }
-                            .frame(maxWidth: .infinity)
-                            .focusSection()
+                        Group {
+                            if odysee.seemsGone {
+                                OdyseeGoneView(since: odysee.unreachableSince) { attempt += 1 }
+                            } else {
+                                ProblemView(error: error) { attempt += 1 }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .focusSection()
                     }
                     if !shownChannels.isEmpty {
                         Text("Channels").font(.title3.bold()).padding(.horizontal, 80).accessibilityAddTraits(.isHeader)

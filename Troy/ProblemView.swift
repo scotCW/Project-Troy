@@ -25,6 +25,8 @@ struct Problem {
             self.init("You're offline", "Check this Apple TV's network connection, then try again.", "wifi.slash")
         case let error as URLError where [.timedOut, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code):
             self.init("Odysee isn't responding", "Odysee's servers didn't answer. Try again in a moment.", "exclamationmark.icloud")
+        case OdyseeAPI.APIError.notOdysee:
+            self.init("Odysee isn't responding", "Odysee's address didn't answer as Odysee. Try again in a moment.", "exclamationmark.icloud")
         case OdyseeAPI.APIError.badResponse(let status) where status >= 500:
             self.init("Odysee isn't responding", "Odysee's servers reported a problem. Try again in a moment.", "exclamationmark.icloud")
         case OdyseeAPI.APIError.badResponse(429):
@@ -71,5 +73,26 @@ struct ProblemView: View {
         } actions: {
             Button("Try Again", action: retry)
         }
+    }
+}
+
+/// Shown in place of Home (and Search's results) once `OdyseeStatus` thinks Odysee has gone away.
+struct OdyseeGoneView: View {
+    let since: Date?
+    let retry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Odysee May Have Shut Down", systemImage: "exclamationmark.icloud")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Try Again", action: retry)
+        }
+    }
+
+    private var message: String {
+        let since = since.map { " since \($0.formatted(date: .long, time: .shortened))" } ?? " for several hours"
+        return "Troy hasn't been able to reach Odysee\(since). Troy is an unofficial app for Odysee and can't show or play anything without it. Your watch history and settings are kept, in case Odysee comes back."
     }
 }

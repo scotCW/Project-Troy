@@ -70,7 +70,19 @@ When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows C
 - Tests: the shared-suite migration, the Top Shelf item list (order, cap, watched videos left out), and that Erase All Data clears the shared suite.
 - Privacy policy, About text and privacy manifest mention the Top Shelf before release.
 
-### 7. Sign-in, following, history sync (blocked on Odysee)
+### 7. If Odysee shuts down (0.2.3, needs nothing from Odysee)
+
+Engineers who worked on Odysee have said they no longer work there (#3589, 2026-12-20), its repositories went quiet in October, and support doesn't answer. If Odysee goes away, Troy should say so plainly (the README explains why) instead of showing "Odysee isn't responding" on every screen forever.
+
+- [x] Troy counts a failure only when this Apple TV is online (`NWPathMonitor` says the network is up; it makes no request) and Odysee itself fails: no DNS answer, no connection, a timeout, an HTTP 5xx, 404 or 410 from the API, or a page that isn't Odysee's JSON (a parked or replaced domain). Not offline, not 429 (busy), not a refused video.
+- [x] Two checks, at least 6 hours apart, both failing: the first failure is remembered with its time; any later success forgets it. One failed check is still "Odysee isn't responding", as today, so a short outage never claims Odysee has shut down.
+- [x] Then Troy shows one screen instead of Home (and in place of Search's results): "Odysee May Have Shut Down: Troy hasn't been able to reach Odysee since <date>. Troy is an unofficial app for Odysee and can't show or play anything without it. Your watch history and settings are kept, in case Odysee comes back." Try Again checks at once; it goes away by itself as soon as Odysee answers. Settings, About and Erase All Data stay reachable.
+- [x] Watch history, hidden channels and Home's rows are kept, so nothing is lost if Odysee comes back.
+- [x] No new connections: Troy still talks only to Odysee, so the privacy policy and manifest don't change. (No status file on GitHub or anywhere else.)
+- [x] The remembered first failure is a stored key (`odyseeUnreachableSince`): in `storedKeys`, cleared by Erase All Data, and `StoredDataTests` covers it.
+- [x] Tests: which errors count, the 6-hour rule, success clearing it, offline never counting; a UI test (`-TroySimulateOutage`: the first failure 7 hours ago, and every request now goes to an address that never resolves), plus the accessibility audit of the notice.
+
+### 8. Sign-in, following, history sync (blocked on Odysee)
 
 - Sign-in with Odysee's device flow: the TV shows a code and a QR code, you approve it on your phone or computer at `odysee.com/$/activate`. This is an OAuth 2.0 device grant on Odysee's Keycloak (`sso.odysee.com`, realm `Users`).
   **Blocked:** needs Troy's own client ID from Odysee (ask on Odysee's Discord). Odysee's own technical notes say each TV client should use its own ID.
@@ -81,11 +93,11 @@ When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows C
 - Signed out, everything works as in 0.1.0.
 - Privacy policy, About text and privacy manifest updated before release: Troy still collects nothing itself, but the account is Odysee's and the token is stored on the device.
 
-### 8. Adaptive streaming (blocked on Odysee)
+### 9. Adaptive streaming (blocked on Odysee)
 
 - Use a stream's HLS ladder (`master.m3u8`) for lower and adaptive quality, only if Odysee allows it and says how to find it without browser headers. Only for streams Troy is already allowed to play.
 
-### 9. Before 1.0.0 ships
+### 10. Before 1.0.0 ships
 
 - Real icon and Top Shelf artwork; App Store name "Troy TV", home-screen name "Troy".
 - Build with the current Xcode and tvOS SDK, and run the full test suite including the accessibility audit, on the simulator and a real Apple TV.
@@ -103,8 +115,9 @@ When Troy sits in the top row of the Apple TV Home Screen, the Top Shelf shows C
 - **0.2.0** (optional, ships without Odysee): milestones 3, 4 and 5.
 - **0.2.1**: milestone 4's Record Watch History switch and Erase All Data, moving Home's rows by holding select, Home's rows on a Settings screen of their own, and closing the player when a video ends.
 - **0.2.2**: a video Odysee's CDN refuses partway into the file (it served the start, then 401) says "This video isn't available" instead of "Something went wrong: unknown error".
+- **0.2.3**: milestone 7 (a notice if Odysee shuts down).
 - **0.3.0**: milestone 6 (Top Shelf extension).
-- **1.0.0**: milestone 7 (sign-in and following), plus 8 if Odysee allows it, and 9. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
+- **1.0.0**: milestone 8 (sign-in and following), plus 9 if Odysee allows it, and 10. If Odysee never issues a client ID, 1.0.0 waits; nothing else in this plan does.
 
 ## Odysee rules that shape the code
 

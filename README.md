@@ -33,6 +33,17 @@ DEVELOPMENT_TEAM = YOURTEAMID
 
 Change the bundle identifier too if `app.Troy-TV` is not yours. Choosing a team in Xcode's *Signing & Capabilities* also works, but it writes your Team ID into the project file.
 
+## If Odysee shuts down
+
+Troy is only a window onto Odysee: it has no server or catalogue of its own, so without Odysee it can't show or play anything. Odysee hasn't answered developer questions ([odysee-frontend#3589](https://github.com/OdyseeTeam/odysee-frontend/issues/3589)), and its public repositories have been quiet since October 2026. If the service stops, viewers should be told plainly, not left with "Odysee isn't responding" on every screen and no idea whether it will ever come back.
+
+So Troy watches the requests it already makes:
+
+- A failure only counts when the Apple TV itself is online and Odysee can't be found or reached, its servers fail, or something else answers at its address. Being offline, Odysee being busy, or a refused video never counts.
+- One failure is treated as an outage, as before. Only a second failure at least 6 hours later, with no answer from Odysee in between, shows "Odysee May Have Shut Down" in place of Home and Search's results.
+- Any answer from Odysee clears it at once. Watch history and settings are kept, in case Odysee comes back, and Erase All Data forgets the first failure.
+- It adds no connections: Troy still talks only to Odysee, and checks no status page elsewhere.
+
 ## Privacy
 
 Troy has no server and no analytics. It talks directly to Odysee's public services.

@@ -19,14 +19,20 @@ struct OdyseeAPI {
     enum APIError: LocalizedError {
         case rpc(String)
         case badResponse(Int)
+        /// The reply wasn't JSON at all: something other than Odysee answered (an error page, a parked domain).
+        case notOdysee
 
         var errorDescription: String? {
             switch self {
             case .rpc(let message): message
             case .badResponse(let status): "Odysee returned HTTP \(status)."
+            case .notOdysee: "Odysee's address answered with something other than Odysee."
             }
         }
     }
+
+    /// Only the UI tests set this (`-TroySimulateOutage YES`): every request goes to an address that never resolves.
+    static var simulateOutage = false
 
     // MARK: Home
 
@@ -183,7 +189,22 @@ struct OdyseeAPI {
         try await send(URLRequest(url: url))
     }
 
+    /// Every request to Odysee goes through here, and its outcome goes to `OdyseeStatus`.
     private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        var request = request
+        if Self.simulateOutage { request.url = URL(string: "https://outage.troy-tv.invalid/")! }
+        do {
+            let value: T = try await exchange(request)
+            OdyseeStatus.current?.observe(nil)
+            return value
+        } catch {
+            // URLSession reports cancellation as URLError.cancelled; a cancelled request says nothing about Odysee.
+            if !Task.isCancelled { OdyseeStatus.current?.observe(error) }
+            throw error
+        }
+    }
+
+    private func exchange<T: Decodable>(_ request: URLRequest) async throws -> T {
         // Logs the path only: queries are the viewer's searches, and a future auth token must never reach a log.
         let endpoint = request.url.map { "\($0.host() ?? "")\($0.path())" } ?? "?"
         let (data, response) = try await session.data(for: request)
@@ -195,6 +216,7 @@ struct OdyseeAPI {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
             Self.report("\(endpoint) reply didn't decode: \(error)")
+            guard (try? JSONSerialization.jsonObject(with: data)) != nil else { throw APIError.notOdysee }
             throw error
         }
     }
